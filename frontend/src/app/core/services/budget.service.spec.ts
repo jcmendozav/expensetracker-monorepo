@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BudgetService } from './budget.service';
 import type { Budget, CreateBudgetRequest, LiquiditySummary } from '../models/budget.model';
@@ -15,7 +15,7 @@ describe('BudgetService', () => {
     TestBed.configureTestingModule({
       providers: [
         BudgetService,
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting()
       ]
     });

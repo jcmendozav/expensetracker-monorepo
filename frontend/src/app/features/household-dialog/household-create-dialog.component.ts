@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
@@ -55,6 +55,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
       </button>
     </mat-dialog-actions>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .subtitle {
       color: #64748b;

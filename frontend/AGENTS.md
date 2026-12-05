@@ -1,6 +1,6 @@
 # Frontend Guidelines: Expense Tracker (`/frontend`)
 
-> Angular SPA (v20+) & Angular Material 3 client application.
+> Angular SPA (v22+) & Angular Material 3 client application.
 
 ## 1. Design & Architecture Principles
 
@@ -12,7 +12,7 @@
 
 ---
 
-## 2. Modern Angular (v20+) Coding Standards (Official AI Guidelines)
+## 2. Modern Angular (v22+) Coding Standards (Official AI Guidelines)
 
 ### Component Authoring & Reactivity
 
