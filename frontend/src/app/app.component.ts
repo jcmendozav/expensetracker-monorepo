@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, HostListener, signal } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
-import { CommonModule, NgOptimizedImage } from '@angular/common';
+import { NgOptimizedImage } from '@angular/common';
 import { AuthService } from './core/services/auth.service';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,15 +20,14 @@ const MD_BREAKPOINT = 960;
   imports: [
     RouterOutlet,
     RouterLink,
-    CommonModule,
     NgOptimizedImage,
     MatToolbarModule,
     MatSidenavModule,
     MatListModule,
     MatIconModule,
     MatButtonModule,
-    MatDividerModule,
-  ],
+    MatDividerModule
+],
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

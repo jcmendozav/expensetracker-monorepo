@@ -1,30 +1,38 @@
-import { Injectable, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { DestroyRef, Injectable, InjectionToken, NgZone, inject, signal } from '@angular/core';
 import {
   Auth,
   browserSessionPersistence,
+  getIdToken,
+  getRedirectResult,
   GoogleAuthProvider,
+  onAuthStateChanged,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  user,
   User,
-  getIdToken,
-  getRedirectResult,
-} from '@angular/fire/auth';
-import { setPersistence } from 'firebase/auth';
+} from 'firebase/auth';
 import { from, Observable } from 'rxjs';
+
+export const FIREBASE_AUTH = new InjectionToken<Auth>('FIREBASE_AUTH');
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
-  private auth: Auth = inject(Auth);
-  private user$ = user(this.auth);
-  user = toSignal(this.user$, { initialValue: this.auth.currentUser });
+  private readonly auth = inject(FIREBASE_AUTH);
+  private readonly ngZone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly userSignal = signal<User | null>(this.auth.currentUser);
+  readonly user = this.userSignal.asReadonly();
 
   constructor() {
     this.setSessionStoragePersistence();
+    const unsubscribe = onAuthStateChanged(this.auth, (firebaseUser) => {
+      this.ngZone.run(() => this.userSignal.set(firebaseUser));
+    });
+    this.destroyRef.onDestroy(unsubscribe);
   }
 
   private setSessionStoragePersistence(): void {
