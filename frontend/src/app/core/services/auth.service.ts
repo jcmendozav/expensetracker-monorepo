@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, NgZone, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import {
   Auth,
   browserSessionPersistence,
@@ -21,7 +21,6 @@ export const FIREBASE_AUTH = new InjectionToken<Auth>('FIREBASE_AUTH');
 })
 export class AuthService {
   private readonly auth = inject(FIREBASE_AUTH);
-  private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly userSignal = signal<User | null>(this.auth.currentUser);
@@ -30,7 +29,7 @@ export class AuthService {
   constructor() {
     this.setSessionStoragePersistence();
     const unsubscribe = onAuthStateChanged(this.auth, (firebaseUser) => {
-      this.ngZone.run(() => this.userSignal.set(firebaseUser));
+      this.userSignal.set(firebaseUser);
     });
     this.destroyRef.onDestroy(unsubscribe);
   }
