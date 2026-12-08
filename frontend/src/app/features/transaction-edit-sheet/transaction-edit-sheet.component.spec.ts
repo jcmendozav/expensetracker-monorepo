@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { of, throwError } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { TransactionEditSheetComponent } from './transaction-edit-sheet.component';
 import { BudgetService } from '../../core/services/budget.service';
 import type { LedgerTransaction } from '../../core/models/ledger.model';
@@ -9,8 +10,8 @@ import type { LedgerTransaction } from '../../core/models/ledger.model';
 describe('TransactionEditSheetComponent', () => {
   let component: TransactionEditSheetComponent;
   let fixture: ComponentFixture<TransactionEditSheetComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
-  let mockBottomSheetRef: jasmine.SpyObj<MatBottomSheetRef<TransactionEditSheetComponent>>;
+  let mockBudgetService: { updateTransactionMetadata: Mock; voidTransaction: Mock };
+  let mockBottomSheetRef: { dismiss: Mock };
 
   const mockTransaction: LedgerTransaction = {
     id: 'tx-1',
@@ -29,13 +30,11 @@ describe('TransactionEditSheetComponent', () => {
   };
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', [
-      'updateTransactionMetadata',
-      'voidTransaction'
-    ]);
-    mockBottomSheetRef = jasmine.createSpyObj<MatBottomSheetRef<TransactionEditSheetComponent>>('MatBottomSheetRef', [
-      'dismiss'
-    ]);
+    mockBudgetService = {
+      updateTransactionMetadata: vi.fn(),
+      voidTransaction: vi.fn(),
+    };
+    mockBottomSheetRef = { dismiss: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [TransactionEditSheetComponent],
@@ -66,7 +65,7 @@ describe('TransactionEditSheetComponent', () => {
   });
 
   it('should save metadata and dismiss', async () => {
-    mockBudgetService.updateTransactionMetadata.and.returnValue(of(mockTransaction));
+    mockBudgetService.updateTransactionMetadata.mockReturnValue(of(mockTransaction));
 
     component.category = 'Hardware';
     component.note = 'Tools';
@@ -81,8 +80,8 @@ describe('TransactionEditSheetComponent', () => {
   });
 
   it('should void transaction when confirmed', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    mockBudgetService.voidTransaction.and.returnValue(of({
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockBudgetService.voidTransaction.mockReturnValue(of({
       ...mockTransaction,
       status: 'VOIDED'
     }));
@@ -94,7 +93,7 @@ describe('TransactionEditSheetComponent', () => {
   });
 
   it('should not void transaction when window.confirm is cancelled', async () => {
-    spyOn(window, 'confirm').and.returnValue(false);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     await component.voidTransaction();
 

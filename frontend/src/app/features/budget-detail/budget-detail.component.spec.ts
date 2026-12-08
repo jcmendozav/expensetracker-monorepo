@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { of } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { BudgetDetailComponent } from './budget-detail.component';
 import { BudgetService } from '../../core/services/budget.service';
 import type { Budget } from '../../core/models/budget.model';
@@ -11,8 +12,8 @@ import type { LedgerTransaction } from '../../core/models/ledger.model';
 describe('BudgetDetailComponent', () => {
   let component: BudgetDetailComponent;
   let fixture: ComponentFixture<BudgetDetailComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
-  let mockBottomSheet: jasmine.SpyObj<MatBottomSheet>;
+  let mockBudgetService: { getBudget: Mock; listTransactions: Mock };
+  let mockBottomSheet: { open: Mock };
 
   const mockBudget: Budget = {
     id: 'bdg-1',
@@ -43,14 +44,14 @@ describe('BudgetDetailComponent', () => {
   };
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', [
-      'getBudget',
-      'listTransactions'
-    ]);
-    mockBottomSheet = jasmine.createSpyObj<MatBottomSheet>('MatBottomSheet', ['open']);
+    mockBudgetService = {
+      getBudget: vi.fn(),
+      listTransactions: vi.fn(),
+    };
+    mockBottomSheet = { open: vi.fn() };
 
-    mockBudgetService.getBudget.and.returnValue(of(mockBudget));
-    mockBudgetService.listTransactions.and.returnValue(of([mockTx]));
+    mockBudgetService.getBudget.mockReturnValue(of(mockBudget));
+    mockBudgetService.listTransactions.mockReturnValue(of([mockTx]));
 
     await TestBed.configureTestingModule({
       imports: [BudgetDetailComponent],

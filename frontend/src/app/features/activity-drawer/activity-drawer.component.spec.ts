@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { ActivityDrawerComponent } from './activity-drawer.component';
 import { NotificationService } from '../../core/services/notification.service';
 import { HouseholdService } from '../../core/services/household.service';
@@ -11,9 +12,9 @@ import type { Household, HouseholdInvitation } from '../../core/models/household
 describe('ActivityDrawerComponent', () => {
   let component: ActivityDrawerComponent;
   let fixture: ComponentFixture<ActivityDrawerComponent>;
-  let mockNotificationService: jasmine.SpyObj<NotificationService>;
-  let mockHouseholdService: jasmine.SpyObj<HouseholdService>;
-  let mockRouter: jasmine.SpyObj<Router>;
+  let mockNotificationService: { markAsRead: Mock; markAllAsRead: Mock };
+  let mockHouseholdService: { acceptInvitation: Mock; declineInvitation: Mock };
+  let mockRouter: { navigate: Mock };
 
   const mockNotifications: AppNotification[] = [
     {
@@ -47,9 +48,17 @@ describe('ActivityDrawerComponent', () => {
   ];
 
   beforeEach(async () => {
-    mockNotificationService = jasmine.createSpyObj<NotificationService>('NotificationService', ['markAsRead', 'markAllAsRead']);
-    mockHouseholdService = jasmine.createSpyObj<HouseholdService>('HouseholdService', ['acceptInvitation', 'declineInvitation']);
-    mockRouter = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    mockNotificationService = {
+      markAsRead: vi.fn(),
+      markAllAsRead: vi.fn(),
+    };
+    mockHouseholdService = {
+      acceptInvitation: vi.fn(),
+      declineInvitation: vi.fn(),
+    };
+    mockRouter = {
+      navigate: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ActivityDrawerComponent],
@@ -87,8 +96,8 @@ describe('ActivityDrawerComponent', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z'
     };
-    mockHouseholdService.acceptInvitation.and.returnValue(of(mockHh));
-    spyOn(component.refreshed, 'emit');
+    mockHouseholdService.acceptInvitation.mockReturnValue(of(mockHh));
+    vi.spyOn(component.refreshed, 'emit');
 
     component.acceptInvite('inv-1');
 
@@ -97,8 +106,8 @@ describe('ActivityDrawerComponent', () => {
   });
 
   it('should decline invitation and emit refreshed', () => {
-    mockHouseholdService.declineInvitation.and.returnValue(of({ id: 'inv-1', status: 'DECLINED' }));
-    spyOn(component.refreshed, 'emit');
+    mockHouseholdService.declineInvitation.mockReturnValue(of({ id: 'inv-1', status: 'DECLINED' }));
+    vi.spyOn(component.refreshed, 'emit');
 
     component.declineInvite('inv-1');
 
@@ -107,19 +116,19 @@ describe('ActivityDrawerComponent', () => {
   });
 
   it('should mark notification read and emit refreshed', () => {
-    mockNotificationService.markAsRead.and.returnValue(of({ id: 'notif-1', isRead: true }));
-    spyOn(component.refreshed, 'emit');
+    mockNotificationService.markAsRead.mockReturnValue(of({ id: 'notif-1', isRead: true }));
+    vi.spyOn(component.refreshed, 'emit');
 
     component.markRead(mockNotifications[0]);
 
     expect(mockNotificationService.markAsRead).toHaveBeenCalledWith('notif-1');
-    expect(mockNotifications[0].isRead).toBeTrue();
+    expect(mockNotifications[0].isRead).toBe(true);
     expect(component.refreshed.emit).toHaveBeenCalled();
   });
 
   it('should mark all notifications as read', () => {
-    mockNotificationService.markAllAsRead.and.returnValue(of({ updatedCount: 1 }));
-    spyOn(component.refreshed, 'emit');
+    mockNotificationService.markAllAsRead.mockReturnValue(of({ updatedCount: 1 }));
+    vi.spyOn(component.refreshed, 'emit');
 
     component.markAllRead();
 
@@ -128,7 +137,7 @@ describe('ActivityDrawerComponent', () => {
   });
 
   it('should navigate to budget when viewBudget is clicked', () => {
-    spyOn(component.close, 'emit');
+    vi.spyOn(component.close, 'emit');
 
     component.viewBudget('bdg-1');
 

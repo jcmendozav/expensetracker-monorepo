@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { type Mock, vi } from 'vitest';
 import { TransferModalComponent } from './transfer-modal.component';
 import { BudgetService } from '../../core/services/budget.service';
 import type { Budget } from '../../core/models/budget.model';
@@ -11,8 +12,8 @@ import type { LedgerTransaction, TransferResult } from '../../core/models/ledger
 describe('TransferModalComponent', () => {
   let component: TransferModalComponent;
   let fixture: ComponentFixture<TransferModalComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
-  let mockDialogRef: jasmine.SpyObj<MatDialogRef<TransferModalComponent>>;
+  let mockBudgetService: { transferFunds: Mock };
+  let mockDialogRef: { close: Mock };
 
   const mockBudgets: Budget[] = [
     {
@@ -42,8 +43,8 @@ describe('TransferModalComponent', () => {
   ];
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', ['transferFunds']);
-    mockDialogRef = jasmine.createSpyObj<MatDialogRef<TransferModalComponent>>('MatDialogRef', ['close']);
+    mockBudgetService = { transferFunds: vi.fn() };
+    mockDialogRef = { close: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [TransferModalComponent],
@@ -70,7 +71,7 @@ describe('TransferModalComponent', () => {
     expect(component).toBeTruthy();
     expect(component.sourceBudgetId).toBe('bdg-1');
     expect(component.targetBudgetId).toBe('bdg-2');
-    expect(component.isCrossCurrency()).toBeTrue();
+    expect(component.isCrossCurrency()).toBe(true);
   });
 
   it('should submit transfer with integer minor units and close dialog on success', () => {
@@ -97,7 +98,7 @@ describe('TransferModalComponent', () => {
       targetRemainingBalanceCents: 51333
     };
 
-    mockBudgetService.transferFunds.and.returnValue(of(mockResult));
+    mockBudgetService.transferFunds.mockReturnValue(of(mockResult));
 
     component.sourceAmount = 50;
     component.exchangeRate = 0.2667;
@@ -120,12 +121,12 @@ describe('TransferModalComponent', () => {
       status: 400,
       error: { message: 'Insufficient funds' }
     });
-    mockBudgetService.transferFunds.and.returnValue(throwError(() => errorResponse));
+    mockBudgetService.transferFunds.mockReturnValue(throwError(() => errorResponse));
 
     component.sourceAmount = 50;
     component.submit();
 
     expect(component.errorMessage()).toBe('Insufficient funds');
-    expect(component.isSubmitting()).toBeFalse();
+    expect(component.isSubmitting()).toBe(false);
   });
 });

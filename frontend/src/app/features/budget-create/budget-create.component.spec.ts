@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { BudgetCreateComponent } from './budget-create.component';
 import { BudgetService } from '../../core/services/budget.service';
 import { HouseholdService } from '../../core/services/household.service';
@@ -11,8 +12,8 @@ import type { Budget } from '../../core/models/budget.model';
 describe('BudgetCreateComponent', () => {
   let component: BudgetCreateComponent;
   let fixture: ComponentFixture<BudgetCreateComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
-  let mockHouseholdService: jasmine.SpyObj<HouseholdService>;
+  let mockBudgetService: { createBudget: Mock };
+  let mockHouseholdService: { getCurrentHousehold: Mock };
   let router: Router;
 
   const mockHh: Household = {
@@ -29,10 +30,10 @@ describe('BudgetCreateComponent', () => {
   };
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', ['createBudget']);
-    mockHouseholdService = jasmine.createSpyObj<HouseholdService>('HouseholdService', ['getCurrentHousehold']);
+    mockBudgetService = { createBudget: vi.fn() };
+    mockHouseholdService = { getCurrentHousehold: vi.fn() };
 
-    mockHouseholdService.getCurrentHousehold.and.returnValue(of(mockHh));
+    mockHouseholdService.getCurrentHousehold.mockReturnValue(of(mockHh));
 
     await TestBed.configureTestingModule({
       imports: [BudgetCreateComponent],
@@ -45,7 +46,7 @@ describe('BudgetCreateComponent', () => {
     }).compileComponents();
 
     router = TestBed.inject(Router);
-    spyOn(router, 'navigate');
+    vi.spyOn(router, 'navigate');
 
     fixture = TestBed.createComponent(BudgetCreateComponent);
     component = fixture.componentInstance;
@@ -72,7 +73,7 @@ describe('BudgetCreateComponent', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z'
     };
-    mockBudgetService.createBudget.and.returnValue(of(mockBudget));
+    mockBudgetService.createBudget.mockReturnValue(of(mockBudget));
 
     component.title = 'Groceries';
     component.amount = 500;

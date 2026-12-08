@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { HouseholdCreateComponent } from './household-create.component';
 import { HouseholdService } from '../../core/services/household.service';
 import type { Household } from '../../core/models/household.model';
@@ -9,11 +10,11 @@ import type { Household } from '../../core/models/household.model';
 describe('HouseholdCreateComponent', () => {
   let component: HouseholdCreateComponent;
   let fixture: ComponentFixture<HouseholdCreateComponent>;
-  let mockHouseholdService: jasmine.SpyObj<HouseholdService>;
+  let mockHouseholdService: { createHousehold: Mock };
   let router: Router;
 
   beforeEach(async () => {
-    mockHouseholdService = jasmine.createSpyObj<HouseholdService>('HouseholdService', ['createHousehold']);
+    mockHouseholdService = { createHousehold: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [HouseholdCreateComponent],
@@ -25,7 +26,7 @@ describe('HouseholdCreateComponent', () => {
     }).compileComponents();
 
     router = TestBed.inject(Router);
-    spyOn(router, 'navigate');
+    vi.spyOn(router, 'navigate');
 
     fixture = TestBed.createComponent(HouseholdCreateComponent);
     component = fixture.componentInstance;
@@ -52,7 +53,7 @@ describe('HouseholdCreateComponent', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z'
     };
-    mockHouseholdService.createHousehold.and.returnValue(of(mockHh));
+    mockHouseholdService.createHousehold.mockReturnValue(of(mockHh));
 
     component.submit();
 

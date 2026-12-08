@@ -37,7 +37,7 @@ npm start
 cd backend && ./gradlew test
 
 # Frontend unit tests (headless)
-cd frontend && npm test -- --watch=false --browsers=ChromeHeadless
+cd frontend && npm test -- --watch=false
 ```
 
 ---
