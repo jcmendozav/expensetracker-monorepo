@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { BudgetSettingsComponent } from './budget-settings.component';
 import { BudgetService } from '../../core/services/budget.service';
 import type { Budget } from '../../core/models/budget.model';
@@ -9,7 +10,7 @@ import type { Budget } from '../../core/models/budget.model';
 describe('BudgetSettingsComponent', () => {
   let component: BudgetSettingsComponent;
   let fixture: ComponentFixture<BudgetSettingsComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
+  let mockBudgetService: { getBudget: Mock; updateBudget: Mock; archiveBudget: Mock };
   let router: Router;
 
   const mockBudget: Budget = {
@@ -26,12 +27,12 @@ describe('BudgetSettingsComponent', () => {
   };
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', [
-      'getBudget',
-      'updateBudget',
-      'archiveBudget'
-    ]);
-    mockBudgetService.getBudget.and.returnValue(of(mockBudget));
+    mockBudgetService = {
+      getBudget: vi.fn(),
+      updateBudget: vi.fn(),
+      archiveBudget: vi.fn(),
+    };
+    mockBudgetService.getBudget.mockReturnValue(of(mockBudget));
 
     await TestBed.configureTestingModule({
       imports: [BudgetSettingsComponent],
@@ -53,7 +54,7 @@ describe('BudgetSettingsComponent', () => {
     }).compileComponents();
 
     router = TestBed.inject(Router);
-    spyOn(router, 'navigate');
+    vi.spyOn(router, 'navigate');
 
     fixture = TestBed.createComponent(BudgetSettingsComponent);
     component = fixture.componentInstance;
@@ -67,7 +68,7 @@ describe('BudgetSettingsComponent', () => {
   });
 
   it('should update budget with integer cents and navigate', () => {
-    mockBudgetService.updateBudget.and.returnValue(of({
+    mockBudgetService.updateBudget.mockReturnValue(of({
       ...mockBudget,
       title: 'Updated Groceries',
       initialAmountCents: 120000
@@ -86,8 +87,8 @@ describe('BudgetSettingsComponent', () => {
   });
 
   it('should archive budget and navigate to dashboard', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
-    mockBudgetService.archiveBudget.and.returnValue(of({
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockBudgetService.archiveBudget.mockReturnValue(of({
       ...mockBudget,
       status: 'ARCHIVED'
     }));

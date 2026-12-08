@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
+import { type Mock, vi } from 'vitest';
 import { HouseholdSettingsComponent } from './household-settings.component';
 import { HouseholdService } from '../../core/services/household.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -11,7 +12,14 @@ import type { Household } from '../../core/models/household.model';
 describe('HouseholdSettingsComponent', () => {
   let component: HouseholdSettingsComponent;
   let fixture: ComponentFixture<HouseholdSettingsComponent>;
-  let mockHouseholdService: jasmine.SpyObj<HouseholdService>;
+  let mockHouseholdService: {
+    getCurrentHousehold: Mock;
+    getHouseholdInvitations: Mock;
+    updateHousehold: Mock;
+    inviteCoOwner: Mock;
+    cancelInvitation: Mock;
+    archiveHousehold: Mock;
+  };
   let mockAuthService: { user: () => any };
 
   const mockHousehold: Household = {
@@ -36,20 +44,20 @@ describe('HouseholdSettingsComponent', () => {
   };
 
   beforeEach(async () => {
-    mockHouseholdService = jasmine.createSpyObj<HouseholdService>('HouseholdService', [
-      'getCurrentHousehold',
-      'getHouseholdInvitations',
-      'updateHousehold',
-      'inviteCoOwner',
-      'cancelInvitation',
-      'archiveHousehold'
-    ]);
+    mockHouseholdService = {
+      getCurrentHousehold: vi.fn(),
+      getHouseholdInvitations: vi.fn(),
+      updateHousehold: vi.fn(),
+      inviteCoOwner: vi.fn(),
+      cancelInvitation: vi.fn(),
+      archiveHousehold: vi.fn(),
+    };
     mockAuthService = {
       user: signal({ uid: 'user-1', email: 'carlos@example.com' })
     };
 
-    mockHouseholdService.getCurrentHousehold.and.returnValue(of(mockHousehold));
-    mockHouseholdService.getHouseholdInvitations.and.returnValue(of([]));
+    mockHouseholdService.getCurrentHousehold.mockReturnValue(of(mockHousehold));
+    mockHouseholdService.getHouseholdInvitations.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [HouseholdSettingsComponent],
@@ -69,13 +77,13 @@ describe('HouseholdSettingsComponent', () => {
   it('should load household and set form controls', () => {
     expect(component).toBeTruthy();
     expect(component.name).toBe('Mendoza Family');
-    expect(component.isPrimaryOwner()).toBeTrue();
+    expect(component.isPrimaryOwner()).toBe(true);
     expect(component.memberList().length).toBe(1);
   });
 
   it('should update household on saveSettings', () => {
     const updatedHh = { ...mockHousehold, name: 'New Family Name' };
-    mockHouseholdService.updateHousehold.and.returnValue(of(updatedHh));
+    mockHouseholdService.updateHousehold.mockReturnValue(of(updatedHh));
 
     component.name = 'New Family Name';
     component.saveSettings();

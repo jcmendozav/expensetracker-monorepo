@@ -1,29 +1,30 @@
 import { TestBed } from '@angular/core/testing';
 import type { Auth, NextOrObserver, Unsubscribe, User } from 'firebase/auth';
 import { firstValueFrom } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { AuthService, FIREBASE_AUTH } from './auth.service';
 
 interface MockAuthControl {
   auth: Auth;
   emitUser: (user: User | null) => void;
-  setPersistenceSpy: jasmine.Spy;
-  signOutSpy: jasmine.Spy;
-  unsubscribeSpy: jasmine.Spy;
+  setPersistenceSpy: Mock;
+  signOutSpy: Mock;
+  unsubscribeSpy: Mock;
 }
 
 function createMockUser(token = 'mock-jwt-token'): User {
   return {
     uid: 'user-123',
     email: 'test@example.com',
-    getIdToken: jasmine.createSpy('getIdToken').and.resolveTo(token),
+    getIdToken: vi.fn().mockResolvedValue(token),
   } as unknown as User;
 }
 
 function createMockAuth(initialUser: User | null = null): MockAuthControl {
   let authStateCallback: ((user: User | null) => void) | null = null;
-  const unsubscribeSpy = jasmine.createSpy('unsubscribe');
-  const setPersistenceSpy = jasmine.createSpy('setPersistence').and.resolveTo();
-  const signOutSpy = jasmine.createSpy('signOut').and.resolveTo();
+  const unsubscribeSpy = vi.fn();
+  const setPersistenceSpy = vi.fn().mockResolvedValue(undefined);
+  const signOutSpy = vi.fn().mockResolvedValue(undefined);
 
   const mockAuth = {
     currentUser: initialUser,
@@ -132,7 +133,7 @@ describe('AuthService', () => {
 
     it('should clear sessionStorage after signOut resolves', async () => {
       setup(createMockUser());
-      const clearSpy = spyOn(sessionStorage, 'clear');
+      const clearSpy = vi.spyOn(Storage.prototype, 'clear');
 
       await firstValueFrom(service.logout());
 

@@ -35,7 +35,7 @@
 
 ## 3. Testing & Verification
 
-- **Test Stack Override:** This repository uses **Karma + Jasmine** (`ng test`) with zoneless change detection, overriding the `angular-developer` skill's Vitest default (see issue #10 for Vitest migration).
+- **Test Stack:** This repository uses **Vitest** (`@angular/build:unit-test` via `ng test`) with zoneless change detection and `jsdom`, aligned with [`.agents/skills/angular-developer/SKILL.md`](../.agents/skills/angular-developer/SKILL.md).
 - **Unit & Component Tests:**
   - Colocate `[name].spec.ts` next to its source file and organize with nested BDD `describe` / `it` blocks (one behavior per `it()`, visually separated into Arrange, Act, Assert).
   - Use centralized test data factories (`createMockBudget(...)`) and `@angular/cdk/testing` Material Harnesses instead of brittle CSS selectors.
@@ -47,7 +47,7 @@ Execute from `/frontend`:
 
 ```bash
 # Run headless unit tests
-npm test -- --watch=false --browsers=ChromeHeadless
+npm test -- --watch=false
 
 # Start local Angular development server (port 4200)
 npm start

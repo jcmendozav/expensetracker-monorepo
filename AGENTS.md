@@ -38,7 +38,7 @@
 cd backend && ./gradlew test
 
 # Run frontend tests (headless)
-cd frontend && npm test -- --watch=false --browsers=ChromeHeadless
+cd frontend && npm test -- --watch=false
 
 # Full monorepo build check
 cd backend && ./gradlew build -x test && cd ../frontend && npm run build

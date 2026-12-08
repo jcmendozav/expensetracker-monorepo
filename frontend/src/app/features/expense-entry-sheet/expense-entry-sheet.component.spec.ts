@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { of, throwError } from 'rxjs';
+import { type Mock, vi } from 'vitest';
 import { ExpenseEntrySheetComponent } from './expense-entry-sheet.component';
 import { BudgetService } from '../../core/services/budget.service';
 import type { Budget } from '../../core/models/budget.model';
@@ -9,8 +10,8 @@ import type { Budget } from '../../core/models/budget.model';
 describe('ExpenseEntrySheetComponent', () => {
   let component: ExpenseEntrySheetComponent;
   let fixture: ComponentFixture<ExpenseEntrySheetComponent>;
-  let mockBudgetService: jasmine.SpyObj<BudgetService>;
-  let mockBottomSheetRef: jasmine.SpyObj<MatBottomSheetRef<ExpenseEntrySheetComponent>>;
+  let mockBudgetService: { logTransaction: Mock };
+  let mockBottomSheetRef: { dismiss: Mock };
 
   const mockBudgets: Budget[] = [
     {
@@ -28,8 +29,8 @@ describe('ExpenseEntrySheetComponent', () => {
   ];
 
   beforeEach(async () => {
-    mockBudgetService = jasmine.createSpyObj<BudgetService>('BudgetService', ['logTransaction']);
-    mockBottomSheetRef = jasmine.createSpyObj<MatBottomSheetRef<ExpenseEntrySheetComponent>>('MatBottomSheetRef', ['dismiss']);
+    mockBudgetService = { logTransaction: vi.fn() };
+    mockBottomSheetRef = { dismiss: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [ExpenseEntrySheetComponent],
@@ -59,7 +60,7 @@ describe('ExpenseEntrySheetComponent', () => {
   });
 
   it('should submit transaction with integer cents and dismiss sheet', async () => {
-    mockBudgetService.logTransaction.and.returnValue(of({
+    mockBudgetService.logTransaction.mockReturnValue(of({
       id: 'tx-1',
       budgetId: 'bdg-1',
       householdId: 'hh-1',
@@ -91,7 +92,7 @@ describe('ExpenseEntrySheetComponent', () => {
   });
 
   it('should handle error when transaction fails', async () => {
-    mockBudgetService.logTransaction.and.returnValue(throwError(() => new Error('Server error')));
+    mockBudgetService.logTransaction.mockReturnValue(throwError(() => new Error('Server error')));
 
     component.amount = 10;
     component.category = 'Snacks';
@@ -99,6 +100,6 @@ describe('ExpenseEntrySheetComponent', () => {
     await component.submit();
 
     expect(component.errorMessage()).toContain('Failed to save transaction');
-    expect(component.isSubmitting()).toBeFalse();
+    expect(component.isSubmitting()).toBe(false);
   });
 });
