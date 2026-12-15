@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, HostListener, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 import { NgOptimizedImage } from '@angular/common';
 import { AuthService } from './core/services/auth.service';
@@ -16,7 +16,6 @@ const MD_BREAKPOINT = 960;
 
 @Component({
   selector: 'app-root',
-  standalone: true,
   imports: [
     RouterOutlet,
     RouterLink,
@@ -31,17 +30,19 @@ const MD_BREAKPOINT = 960;
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:resize)': 'onResize()',
+  },
 })
 export class AppComponent {
-  title = 'expensetracker';
-  authService = inject(AuthService);
-  private router = inject(Router);
+  readonly title = 'expensetracker';
+  readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  isMobile = window.innerWidth < MD_BREAKPOINT;
+  readonly isMobile = signal(window.innerWidth < MD_BREAKPOINT);
 
-  @HostListener('window:resize')
   onResize() {
-    this.isMobile = window.innerWidth < MD_BREAKPOINT;
+    this.isMobile.set(window.innerWidth < MD_BREAKPOINT);
   }
 
   async logout() {

@@ -38,28 +38,28 @@ Each phase is self-contained. If a session approaches token/context limits, stop
 
 ### Phase 1 — TypeScript Reliability & Angular v22+ Component Patterns
 
-- [ ] **1.1 TypeScript reliability & Promise handling**
+- [x] **1.1 TypeScript reliability & Promise handling**
   - `frontend/src/app/features/login/login.component.ts`: replace both `catch (error: any)` blocks with `catch (error: unknown)` and narrow safely; add `readonly` to `inject(...)` fields; remove redundant `standalone: true`.
   - `frontend/src/app/features/household-settings/household-settings.component.spec.ts`: replace any `any` typing on `mockAuthService` with a strict type.
   - `frontend/src/app/core/services/auth.service.ts`: handle the `setPersistence(this.auth, browserSessionPersistence)` Promise (`void ...catch(...)` or error logging).
   - `frontend/src/app/core/services/budget.service.ts` & `frontend/src/app/core/services/household.service.ts`: convert model imports to `import type`.
-- [ ] **1.2 Component metadata cleanup**
+- [x] **1.2 Component metadata cleanup**
   - `frontend/src/app/app.component.ts`: replace `@HostListener('window:resize')` with `host: { '(window:resize)': 'onResize()' }` (matching existing handler name); add `readonly` to `inject(...)` fields; remove `standalone: true`.
   - `frontend/src/app/core/components/navbar/navbar.component.ts`: add `readonly` to `inject(...)` fields; remove `standalone: true`.
-- [ ] **1.3 `ChangeDetectionStrategy.Eager` → `ChangeDetectionStrategy.OnPush` (11 components)**
+- [x] **1.3 `ChangeDetectionStrategy.Eager` → `ChangeDetectionStrategy.OnPush` (11 components)**
   - Audit async-mutated properties in each component (convert to `signal()` where needed for `OnPush` safety):
-    - [ ] `frontend/src/app/features/activity-drawer/activity-drawer.component.ts`
-    - [ ] `frontend/src/app/features/budget-create/budget-create.component.ts`
-    - [ ] `frontend/src/app/features/budget-detail/budget-detail.component.ts`
-    - [ ] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.ts`
-    - [ ] `frontend/src/app/features/budget-settings/budget-settings.component.ts`
-    - [ ] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.ts`
-    - [ ] `frontend/src/app/features/household-create/household-create.component.ts`
-    - [ ] `frontend/src/app/features/household-dialog/household-create-dialog.component.ts`
-    - [ ] `frontend/src/app/features/household-settings/household-settings.component.ts`
-    - [ ] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.ts`
-    - [ ] `frontend/src/app/features/transfer-modal/transfer-modal.component.ts`
-- [ ] **Phase 1 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
+    - [x] `frontend/src/app/features/activity-drawer/activity-drawer.component.ts`
+    - [x] `frontend/src/app/features/budget-create/budget-create.component.ts`
+    - [x] `frontend/src/app/features/budget-detail/budget-detail.component.ts`
+    - [x] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.ts`
+    - [x] `frontend/src/app/features/budget-settings/budget-settings.component.ts`
+    - [x] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.ts`
+    - [x] `frontend/src/app/features/household-create/household-create.component.ts`
+    - [x] `frontend/src/app/features/household-dialog/household-create-dialog.component.ts`
+    - [x] `frontend/src/app/features/household-settings/household-settings.component.ts`
+    - [x] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.ts`
+    - [x] `frontend/src/app/features/transfer-modal/transfer-modal.component.ts`
+- [x] **Phase 1 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
 
 ---
 
@@ -133,4 +133,5 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 
 ## 4. Session Handoff & Progress Log
 
-- **2026-12-14:** Drafted design plan from GitHub issue #15 and verified baseline (`16` test files, `50` passing tests, `0` code changes made). Ready to begin **Phase 1**.
+- **2026-12-14:** Drafted design plan from GitHub issue #15 and verified baseline (`16` test files, `50` passing tests, `0` code changes made).
+- **2026-12-14:** Completed **Phase 1** (TypeScript reliability, unhandled Promise in `auth.service.ts`, `host` metadata + `isMobile` signal in `app.component.ts`, removed `standalone: true`, and migrated all 11 `Eager` components to `OnPush`). `npm run build` and `npm test -- --watch=false` (16 files, 50/50 tests) passed. Ready for **Phase 2**.

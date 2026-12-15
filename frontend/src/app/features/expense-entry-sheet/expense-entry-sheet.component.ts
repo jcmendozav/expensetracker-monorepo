@@ -92,7 +92,7 @@ export interface ExpenseEntrySheetData {
       </div>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .sheet-container {
       padding: 16px 20px 24px;

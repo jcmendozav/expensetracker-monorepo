@@ -93,7 +93,7 @@ import type { Budget, UpdateBudgetRequest } from '../../core/models/budget.model
       }
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-container {
       display: flex;

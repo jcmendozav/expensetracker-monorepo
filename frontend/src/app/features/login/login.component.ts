@@ -14,7 +14,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 @Component({
   selector: 'app-login',
-  standalone: true,
   imports: [
     MatDividerModule,
     FormsModule,
@@ -31,13 +30,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
-  private authService = inject(AuthService);
-  private router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  email = signal('');
-  password = signal('');
-  errorMessage = signal('');
-  isLoading = signal(true);
+  readonly email = signal('');
+  readonly password = signal('');
+  readonly errorMessage = signal('');
+  readonly isLoading = signal(true);
 
   constructor() {
     effect(() => {
@@ -50,8 +49,8 @@ export class LoginComponent {
   }
 
   ngOnInit(): void {
-    this.authService.getRedirectResult().catch((error) => {
-      this.errorMessage.set(error.message);
+    this.authService.getRedirectResult().catch((error: unknown) => {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Sign-in redirect failed.');
     });
   }
 
@@ -60,8 +59,8 @@ export class LoginComponent {
     this.errorMessage.set('');
     try {
       await firstValueFrom(this.authService.login(this.email(), this.password()));
-    } catch (error: any) {
-      this.errorMessage.set(error.message);
+    } catch (error: unknown) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Sign-in failed. Please try again.');
     } finally {
       this.isLoading.set(false);
     }
@@ -72,7 +71,7 @@ export class LoginComponent {
     this.errorMessage.set('');
     try {
       await this.authService.loginWithGoogle();
-    } catch (error: any) {
+    } catch (_error: unknown) {
       this.errorMessage.set('Google Sign-In failed. Please try again.');
     } finally {
       this.isLoading.set(false);

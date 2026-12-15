@@ -80,7 +80,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
       </mat-card>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-container {
       display: flex;

@@ -73,7 +73,7 @@ export interface BudgetCreateDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .full-width {
       width: 100%;

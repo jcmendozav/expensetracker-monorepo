@@ -55,7 +55,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .subtitle {
       color: #64748b;

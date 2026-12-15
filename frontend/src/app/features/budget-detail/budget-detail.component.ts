@@ -161,7 +161,7 @@ import { TransactionEditSheetComponent } from '../transaction-edit-sheet/transac
       }
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-container {
       display: flex;

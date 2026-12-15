@@ -86,7 +86,7 @@ import type { CreateBudgetRequest } from '../../core/models/budget.model';
       </mat-card>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-container {
       display: flex;

@@ -6,15 +6,14 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-navbar',
-  standalone: true,
   imports: [RouterLink, NgOptimizedImage],
   templateUrl: './navbar.component.html',
   styleUrls: ['./navbar.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavbarComponent {
-  authService = inject(AuthService);
-  private router = inject(Router);
+  readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
   async logout() {
     try {

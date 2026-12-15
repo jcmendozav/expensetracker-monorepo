@@ -20,7 +20,7 @@ describe('HouseholdSettingsComponent', () => {
     cancelInvitation: Mock;
     archiveHousehold: Mock;
   };
-  let mockAuthService: { user: () => any };
+  let mockAuthService: { user: () => { uid: string; email: string } | null };
 
   const mockHousehold: Household = {
     id: 'hh-1',

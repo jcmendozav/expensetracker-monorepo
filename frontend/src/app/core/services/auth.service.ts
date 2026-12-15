@@ -35,7 +35,9 @@ export class AuthService {
   }
 
   private setSessionStoragePersistence(): void {
-    setPersistence(this.auth, browserSessionPersistence);
+    void setPersistence(this.auth, browserSessionPersistence).catch((error: unknown) => {
+      console.error('Failed to set auth persistence:', error);
+    });
   }
 
   login(email: string, password: string): Observable<void> {

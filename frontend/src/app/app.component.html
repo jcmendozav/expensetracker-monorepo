@@ -2,8 +2,8 @@
 
   <!-- ── Sidenav (overlay on xs/sm, persistent on md+) ── -->
   <mat-sidenav #sidenav
-    [mode]="isMobile ? 'over' : 'side'"
-    [opened]="!isMobile"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="!isMobile()"
     class="app-sidenav">
     <div class="sidenav-header">
       <span class="brand-logo">💰</span>
@@ -11,7 +11,7 @@
     </div>
     <mat-divider></mat-divider>
     <mat-nav-list>
-      <a mat-list-item routerLink="/dashboard" (click)="isMobile && sidenav.close()">
+      <a mat-list-item routerLink="/dashboard" (click)="isMobile() && sidenav.close()">
         <mat-icon matListItemIcon>dashboard</mat-icon>
         <span matListItemTitle>Dashboard</span>
       </a>

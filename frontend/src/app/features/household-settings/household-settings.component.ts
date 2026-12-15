@@ -155,7 +155,7 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
       }
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-container {
       display: flex;
