@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, min } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,7 +12,7 @@ import type { Budget, UpdateBudgetRequest } from '../../core/models/budget.model
 @Component({
   selector: 'app-budget-settings',
   imports: [
-    FormsModule,
+    FormField,
     RouterLink,
     MatCardModule,
     MatFormFieldModule,
@@ -38,10 +38,10 @@ import type { Budget, UpdateBudgetRequest } from '../../core/models/budget.model
           </mat-card-header>
 
           <mat-card-content>
-            <form (ngSubmit)="saveSettings()">
+            <form (submit)="$event.preventDefault(); saveSettings()">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Budget title</mat-label>
-                <input matInput [(ngModel)]="title" name="budgetTitle" required />
+                <input matInput [formField]="settingsForm.title" />
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="full-width">
@@ -50,11 +50,8 @@ import type { Budget, UpdateBudgetRequest } from '../../core/models/budget.model
                   matInput
                   type="number"
                   step="0.01"
-                  min="0.01"
                   inputmode="decimal"
-                  [(ngModel)]="amount"
-                  name="budgetAmount"
-                  required />
+                  [formField]="settingsForm.amount" />
               </mat-form-field>
 
               @if (errorMessage()) {
@@ -83,7 +80,7 @@ import type { Budget, UpdateBudgetRequest } from '../../core/models/budget.model
                   mat-flat-button
                   color="primary"
                   type="submit"
-                  [disabled]="isSaving() || !title.trim() || !amount || amount <= 0">
+                  [disabled]="isSaving() || settingsForm().invalid()">
                   {{ isSaving() ? 'Saving...' : 'Save changes' }}
                 </button>
               </div>
@@ -167,8 +164,14 @@ export class BudgetSettingsComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
 
   budgetId = '';
-  title = '';
-  amount: number | null = null;
+  readonly settingsModel = signal({
+    title: '',
+    amount: 0,
+  });
+  readonly settingsForm = form(this.settingsModel, (schemaPath) => {
+    required(schemaPath.title, { message: 'Budget title is required' });
+    min(schemaPath.amount, 0.01, { message: 'Amount must be greater than zero' });
+  });
 
   ngOnInit(): void {
     this.budgetId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -184,8 +187,10 @@ export class BudgetSettingsComponent implements OnInit {
     this.budgetService.getBudget(this.budgetId).subscribe({
       next: (b) => {
         this.budget.set(b);
-        this.title = b.title;
-        this.amount = b.initialAmountCents / 100;
+        this.settingsModel.set({
+          title: b.title,
+          amount: b.initialAmountCents / 100,
+        });
         this.isLoading.set(false);
       },
       error: () => {
@@ -197,15 +202,16 @@ export class BudgetSettingsComponent implements OnInit {
 
   saveSettings(): void {
     const b = this.budget();
-    if (!b || !this.title.trim() || !this.amount || this.amount <= 0) return;
+    const { title, amount } = this.settingsModel();
+    if (!b || !title.trim() || amount <= 0) return;
 
     this.isSaving.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
     const updateReq: UpdateBudgetRequest = {
-      title: this.title.trim(),
-      initialAmountCents: Math.round(this.amount * 100)
+      title: title.trim(),
+      initialAmountCents: Math.round(amount * 100)
     };
 
     this.budgetService.updateBudget(b.id, updateReq).subscribe({

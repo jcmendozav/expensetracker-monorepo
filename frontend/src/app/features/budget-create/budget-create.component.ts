@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, min } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,7 +14,7 @@ import type { CreateBudgetRequest } from '../../core/models/budget.model';
 @Component({
   selector: 'app-budget-create',
   imports: [
-    FormsModule,
+    FormField,
     RouterLink,
     MatCardModule,
     MatFormFieldModule,
@@ -31,15 +31,13 @@ import type { CreateBudgetRequest } from '../../core/models/budget.model';
         </mat-card-header>
 
         <mat-card-content>
-          <form (ngSubmit)="submit()">
+          <form (submit)="$event.preventDefault(); submit()">
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Budget title</mat-label>
               <input
                 matInput
-                [(ngModel)]="title"
-                name="title"
-                placeholder="e.g. Groceries & Market"
-                required />
+                [formField]="budgetForm.title"
+                placeholder="e.g. Groceries & Market" />
             </mat-form-field>
 
             <div class="row">
@@ -49,17 +47,14 @@ import type { CreateBudgetRequest } from '../../core/models/budget.model';
                   matInput
                   type="number"
                   step="0.01"
-                  min="0.01"
                   inputmode="decimal"
-                  [(ngModel)]="amount"
-                  name="amount"
-                  placeholder="0.00"
-                  required />
+                  [formField]="budgetForm.amount"
+                  placeholder="0.00" />
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="currency-field">
                 <mat-label>Currency</mat-label>
-                <mat-select [(ngModel)]="currency" name="currency">
+                <mat-select [formField]="budgetForm.currency">
                   @for (c of availableCurrencies(); track c) {
                     <mat-option [value]="c">{{ c }}</mat-option>
                   }
@@ -77,7 +72,7 @@ import type { CreateBudgetRequest } from '../../core/models/budget.model';
                 mat-flat-button
                 color="primary"
                 type="submit"
-                [disabled]="isSubmitting() || !title.trim() || !amount || amount <= 0">
+                [disabled]="isSubmitting() || budgetForm().invalid()">
                 {{ isSubmitting() ? 'Saving...' : 'Save budget' }}
               </button>
             </div>
@@ -134,11 +129,18 @@ export class BudgetCreateComponent implements OnInit {
   private readonly householdService = inject(HouseholdService);
   private readonly router = inject(Router);
 
-  title = '';
-  amount: number | null = null;
-  currency = 'PEN';
-  householdId = signal<string | null>(null);
-  availableCurrencies = signal<string[]>(['PEN', 'USD']);
+  readonly budgetModel = signal({
+    title: '',
+    amount: 0,
+    currency: 'PEN',
+  });
+  readonly budgetForm = form(this.budgetModel, (schemaPath) => {
+    required(schemaPath.title, { message: 'Budget title is required' });
+    min(schemaPath.amount, 0.01, { message: 'Amount must be greater than zero' });
+    required(schemaPath.currency);
+  });
+  readonly householdId = signal<string | null>(null);
+  readonly availableCurrencies = signal<string[]>(['PEN', 'USD']);
 
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -149,7 +151,7 @@ export class BudgetCreateComponent implements OnInit {
         this.householdId.set(hh.id);
         if (hh.baseCurrencies && hh.baseCurrencies.length > 0) {
           this.availableCurrencies.set(hh.baseCurrencies);
-          this.currency = hh.baseCurrencies[0];
+          this.budgetModel.update((current) => ({ ...current, currency: hh.baseCurrencies[0] }));
         }
       },
       error: () => {
@@ -160,16 +162,17 @@ export class BudgetCreateComponent implements OnInit {
 
   submit(): void {
     const hhId = this.householdId();
-    if (!hhId || !this.title.trim() || !this.amount || this.amount <= 0) return;
+    const { title, amount, currency } = this.budgetModel();
+    if (!hhId || !title.trim() || amount <= 0) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
     const request: CreateBudgetRequest = {
       householdId: hhId,
-      title: this.title.trim(),
-      initialAmountCents: Math.round(this.amount * 100),
-      currency: this.currency
+      title: title.trim(),
+      initialAmountCents: Math.round(amount * 100),
+      currency
     };
 
     this.budgetService.createBudget(request).subscribe({

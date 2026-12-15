@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, email } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { firstValueFrom } from 'rxjs';
@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
   selector: 'app-login',
   imports: [
     MatDividerModule,
-    FormsModule,
+    FormField,
     MatIcon,
     MatButtonModule,
     MatInputModule,
@@ -33,8 +33,15 @@ export class LoginComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly email = signal('');
-  readonly password = signal('');
+  readonly credentialsModel = signal({
+    email: '',
+    password: '',
+  });
+  readonly credentialsForm = form(this.credentialsModel, (schemaPath) => {
+    required(schemaPath.email, { message: 'Email is required' });
+    email(schemaPath.email, { message: 'Enter a valid email address' });
+    required(schemaPath.password, { message: 'Password is required' });
+  });
   readonly errorMessage = signal('');
   readonly isLoading = signal(true);
 
@@ -58,7 +65,8 @@ export class LoginComponent {
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      await firstValueFrom(this.authService.login(this.email(), this.password()));
+      const { email: userEmail, password } = this.credentialsModel();
+      await firstValueFrom(this.authService.login(userEmail, password));
     } catch (error: unknown) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Sign-in failed. Please try again.');
     } finally {

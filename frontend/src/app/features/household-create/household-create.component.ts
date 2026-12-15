@@ -1,6 +1,6 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, email } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,7 +13,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
 @Component({
   selector: 'app-household-create',
   imports: [
-    FormsModule,
+    FormField,
     RouterLink,
     MatCardModule,
     MatFormFieldModule,
@@ -30,24 +30,22 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
         </mat-card-header>
 
         <mat-card-content>
-          <form (ngSubmit)="submit()">
+          <form (submit)="$event.preventDefault(); submit()">
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Household name</mat-label>
               <input
                 matInput
-                [(ngModel)]="name"
-                name="name"
-                placeholder="e.g. Mendoza Family"
-                required />
+                [formField]="householdForm.name"
+                placeholder="e.g. Mendoza Family" />
             </mat-form-field>
 
             <div class="currency-group">
               <label class="group-label">Base currencies (select all that apply):</label>
               <div class="checkbox-row">
-                <mat-checkbox [(ngModel)]="currencies.PEN" name="pen">PEN (Peruvian Sol)</mat-checkbox>
-                <mat-checkbox [(ngModel)]="currencies.USD" name="usd">USD (US Dollar)</mat-checkbox>
-                <mat-checkbox [(ngModel)]="currencies.EUR" name="eur">EUR (Euro)</mat-checkbox>
-                <mat-checkbox [(ngModel)]="currencies.COP" name="cop">COP (Colombian Peso)</mat-checkbox>
+                <mat-checkbox [formField]="householdForm.currencies.PEN">PEN (Peruvian Sol)</mat-checkbox>
+                <mat-checkbox [formField]="householdForm.currencies.USD">USD (US Dollar)</mat-checkbox>
+                <mat-checkbox [formField]="householdForm.currencies.EUR">EUR (Euro)</mat-checkbox>
+                <mat-checkbox [formField]="householdForm.currencies.COP">COP (Colombian Peso)</mat-checkbox>
               </div>
             </div>
 
@@ -56,8 +54,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
               <input
                 matInput
                 type="email"
-                [(ngModel)]="partnerEmail"
-                name="partnerEmail"
+                [formField]="householdForm.partnerEmail"
                 placeholder="partner@example.com" />
             </mat-form-field>
 
@@ -71,7 +68,7 @@ import type { CreateHouseholdRequest } from '../../core/models/household.model';
                 mat-flat-button
                 color="primary"
                 type="submit"
-                [disabled]="isSubmitting() || !name.trim() || selectedCurrencies().length === 0">
+                [disabled]="isSubmitting() || householdForm().invalid() || selectedCurrencies().length === 0">
                 {{ isSubmitting() ? 'Creating...' : 'Create household' }}
               </button>
             </div>
@@ -131,34 +128,45 @@ export class HouseholdCreateComponent {
   private readonly householdService = inject(HouseholdService);
   private readonly router = inject(Router);
 
-  name = 'Mendoza Family';
-  currencies = {
-    PEN: true,
-    USD: true,
-    EUR: false,
-    COP: false
-  };
-  partnerEmail = '';
+  readonly householdModel = signal({
+    name: 'Mendoza Family',
+    currencies: {
+      PEN: true,
+      USD: true,
+      EUR: false,
+      COP: false
+    },
+    partnerEmail: '',
+  });
+  readonly householdForm = form(this.householdModel, (schemaPath) => {
+    required(schemaPath.name, { message: 'Household name is required' });
+    email(schemaPath.partnerEmail, {
+      message: 'Enter a valid email address',
+      when: ({ valueOf }) => valueOf(schemaPath.partnerEmail).trim().length > 0,
+    });
+  });
 
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  selectedCurrencies(): string[] {
-    const keys: (keyof typeof this.currencies)[] = ['PEN', 'USD', 'EUR', 'COP'];
-    return keys.filter(k => this.currencies[k]);
-  }
+  readonly selectedCurrencies = computed((): string[] => {
+    const currencies = this.householdModel().currencies;
+    const keys: (keyof typeof currencies)[] = ['PEN', 'USD', 'EUR', 'COP'];
+    return keys.filter(k => currencies[k]);
+  });
 
   submit(): void {
     const baseCurrencies = this.selectedCurrencies();
-    if (!this.name.trim() || baseCurrencies.length === 0) return;
+    const { name, partnerEmail } = this.householdModel();
+    if (!name.trim() || baseCurrencies.length === 0) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
     const request: CreateHouseholdRequest = {
-      name: this.name.trim(),
+      name: name.trim(),
       baseCurrencies,
-      partnerEmail: this.partnerEmail.trim() ? this.partnerEmail.trim() : undefined
+      partnerEmail: partnerEmail.trim() ? partnerEmail.trim() : undefined
     };
 
     this.householdService.createHousehold(request).subscribe({

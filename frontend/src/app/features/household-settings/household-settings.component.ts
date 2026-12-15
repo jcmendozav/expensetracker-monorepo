@@ -1,6 +1,6 @@
-import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, email } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,7 +15,7 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
 @Component({
   selector: 'app-household-settings',
   imports: [
-    FormsModule,
+    FormField,
     RouterLink,
     MatCardModule,
     MatFormFieldModule,
@@ -43,19 +43,19 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
           </mat-card-header>
 
           <mat-card-content>
-            <form (ngSubmit)="saveSettings()">
+            <form (submit)="$event.preventDefault(); saveSettings()">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Household name</mat-label>
-                <input matInput [(ngModel)]="name" name="hhName" required />
+                <input matInput [formField]="settingsForm.name" />
               </mat-form-field>
 
               <div class="currency-group">
                 <label class="group-label">Base currencies:</label>
                 <div class="checkbox-row">
-                  <mat-checkbox [(ngModel)]="currencies.PEN" name="pen">PEN (Peruvian Sol)</mat-checkbox>
-                  <mat-checkbox [(ngModel)]="currencies.USD" name="usd">USD (US Dollar)</mat-checkbox>
-                  <mat-checkbox [(ngModel)]="currencies.EUR" name="eur">EUR (Euro)</mat-checkbox>
-                  <mat-checkbox [(ngModel)]="currencies.COP" name="cop">COP (Colombian Peso)</mat-checkbox>
+                  <mat-checkbox [formField]="settingsForm.currencies.PEN">PEN (Peruvian Sol)</mat-checkbox>
+                  <mat-checkbox [formField]="settingsForm.currencies.USD">USD (US Dollar)</mat-checkbox>
+                  <mat-checkbox [formField]="settingsForm.currencies.EUR">EUR (Euro)</mat-checkbox>
+                  <mat-checkbox [formField]="settingsForm.currencies.COP">COP (Colombian Peso)</mat-checkbox>
                 </div>
               </div>
 
@@ -104,15 +104,14 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
                     <input
                       matInput
                       type="email"
-                      [(ngModel)]="newPartnerEmail"
-                      name="partnerEmailInput"
+                      [formField]="inviteForm.partnerEmail"
                       placeholder="partner@example.com" />
                   </mat-form-field>
                   <button
                     mat-flat-button
                     color="primary"
                     type="button"
-                    [disabled]="isInviting() || !newPartnerEmail.trim()"
+                    [disabled]="isInviting() || !inviteModel().partnerEmail.trim() || inviteForm().invalid()"
                     (click)="invitePartner()">
                     {{ isInviting() ? 'Inviting...' : 'Send invite' }}
                   </button>
@@ -145,7 +144,7 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
                   mat-flat-button
                   color="primary"
                   type="submit"
-                  [disabled]="isSaving() || !name.trim() || selectedCurrencies().length === 0">
+                  [disabled]="isSaving() || settingsForm().invalid() || selectedCurrencies().length === 0">
                   {{ isSaving() ? 'Saving...' : 'Save changes' }}
                 </button>
               </div>
@@ -305,14 +304,28 @@ export class HouseholdSettingsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
-  name = '';
-  currencies = {
-    PEN: false,
-    USD: false,
-    EUR: false,
-    COP: false
-  };
-  newPartnerEmail = '';
+  readonly settingsModel = signal({
+    name: '',
+    currencies: {
+      PEN: false,
+      USD: false,
+      EUR: false,
+      COP: false
+    },
+  });
+  readonly settingsForm = form(this.settingsModel, (schemaPath) => {
+    required(schemaPath.name, { message: 'Household name is required' });
+  });
+
+  readonly inviteModel = signal({
+    partnerEmail: '',
+  });
+  readonly inviteForm = form(this.inviteModel, (schemaPath) => {
+    email(schemaPath.partnerEmail, {
+      message: 'Enter a valid email address',
+      when: ({ valueOf }) => valueOf(schemaPath.partnerEmail).trim().length > 0,
+    });
+  });
 
   ngOnInit(): void {
     this.loadHousehold();
@@ -323,11 +336,15 @@ export class HouseholdSettingsComponent implements OnInit {
     this.householdService.getCurrentHousehold().subscribe({
       next: (hh) => {
         this.household.set(hh);
-        this.name = hh.name;
-        this.currencies.PEN = hh.baseCurrencies.includes('PEN');
-        this.currencies.USD = hh.baseCurrencies.includes('USD');
-        this.currencies.EUR = hh.baseCurrencies.includes('EUR');
-        this.currencies.COP = hh.baseCurrencies.includes('COP');
+        this.settingsModel.set({
+          name: hh.name,
+          currencies: {
+            PEN: hh.baseCurrencies.includes('PEN'),
+            USD: hh.baseCurrencies.includes('USD'),
+            EUR: hh.baseCurrencies.includes('EUR'),
+            COP: hh.baseCurrencies.includes('COP'),
+          },
+        });
         this.isLoading.set(false);
         this.loadPendingInvites(hh.id);
       },
@@ -359,21 +376,23 @@ export class HouseholdSettingsComponent implements OnInit {
     return !!(user && hh && hh.ownerId === user.uid);
   }
 
-  selectedCurrencies(): string[] {
-    const keys: (keyof typeof this.currencies)[] = ['PEN', 'USD', 'EUR', 'COP'];
-    return keys.filter(k => this.currencies[k]);
-  }
+  readonly selectedCurrencies = computed((): string[] => {
+    const currencies = this.settingsModel().currencies;
+    const keys: (keyof typeof currencies)[] = ['PEN', 'USD', 'EUR', 'COP'];
+    return keys.filter(k => currencies[k]);
+  });
 
   saveSettings(): void {
     const hh = this.household();
-    if (!hh || !this.name.trim()) return;
+    const { name } = this.settingsModel();
+    if (!hh || !name.trim()) return;
 
     this.isSaving.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
     const updateReq: UpdateHouseholdRequest = {
-      name: this.name.trim(),
+      name: name.trim(),
       baseCurrencies: this.selectedCurrencies()
     };
 
@@ -396,13 +415,14 @@ export class HouseholdSettingsComponent implements OnInit {
 
   invitePartner(): void {
     const hh = this.household();
-    if (!hh || !this.newPartnerEmail.trim()) return;
+    const invitedEmail = this.inviteModel().partnerEmail.trim();
+    if (!hh || !invitedEmail) return;
 
     this.isInviting.set(true);
     this.errorMessage.set(null);
-    this.householdService.inviteCoOwner(hh.id, { invitedEmail: this.newPartnerEmail.trim() }).subscribe({
+    this.householdService.inviteCoOwner(hh.id, { invitedEmail }).subscribe({
       next: () => {
-        this.newPartnerEmail = '';
+        this.inviteModel.set({ partnerEmail: '' });
         this.isInviting.set(false);
         this.successMessage.set('Invitation sent successfully.');
         this.loadPendingInvites(hh.id);

@@ -1,5 +1,5 @@
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, min } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -17,7 +17,7 @@ export interface BudgetCreateDialogData {
 @Component({
   selector: 'app-budget-create-dialog',
   imports: [
-    FormsModule,
+    FormField,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -29,7 +29,7 @@ export interface BudgetCreateDialogData {
     <mat-dialog-content>
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Budget title</mat-label>
-        <input matInput [(ngModel)]="title" name="budgetTitle" placeholder="e.g. Groceries & Market" required />
+        <input matInput [formField]="budgetForm.title" placeholder="e.g. Groceries & Market" />
       </mat-form-field>
 
       <div class="row">
@@ -39,17 +39,14 @@ export interface BudgetCreateDialogData {
             matInput
             type="number"
             step="0.01"
-            min="0.01"
             inputmode="decimal"
-            [(ngModel)]="amount"
-            name="initialAmount"
-            placeholder="0.00"
-            required />
+            [formField]="budgetForm.amount"
+            placeholder="0.00" />
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="currency-field">
           <mat-label>Currency</mat-label>
-          <mat-select [(ngModel)]="currency" name="currencySelect">
+          <mat-select [formField]="budgetForm.currency">
             @for (c of data.availableCurrencies; track c) {
               <mat-option [value]="c">{{ c }}</mat-option>
             }
@@ -67,7 +64,7 @@ export interface BudgetCreateDialogData {
       <button
         mat-flat-button
         color="primary"
-        [disabled]="isSubmitting() || !title.trim() || !amount || amount <= 0"
+        [disabled]="isSubmitting() || budgetForm().invalid()"
         (click)="submit()">
         {{ isSubmitting() ? 'Saving...' : 'Save budget' }}
       </button>
@@ -101,34 +98,36 @@ export class BudgetCreateDialogComponent {
   readonly data: BudgetCreateDialogData = inject(MAT_DIALOG_DATA);
   private readonly budgetService = inject(BudgetService);
 
-  title = '';
-  amount: number | null = null;
-  currency = 'PEN';
+  readonly budgetModel = signal({
+    title: '',
+    amount: 0,
+    currency: this.data?.availableCurrencies?.[0] ?? 'PEN',
+  });
+  readonly budgetForm = form(this.budgetModel, (schemaPath) => {
+    required(schemaPath.title, { message: 'Budget title is required' });
+    min(schemaPath.amount, 0.01, { message: 'Amount must be greater than zero' });
+    required(schemaPath.currency);
+  });
 
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
-
-  constructor() {
-    if (this.data?.availableCurrencies && this.data.availableCurrencies.length > 0) {
-      this.currency = this.data.availableCurrencies[0];
-    }
-  }
 
   cancel(): void {
     this.dialogRef.close(null);
   }
 
   submit(): void {
-    if (!this.title.trim() || !this.amount || this.amount <= 0) return;
+    const { title, amount, currency } = this.budgetModel();
+    if (!title.trim() || amount <= 0) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
     const request: CreateBudgetRequest = {
       householdId: this.data.householdId,
-      title: this.title.trim(),
-      initialAmountCents: Math.round(this.amount * 100),
-      currency: this.currency
+      title: title.trim(),
+      initialAmountCents: Math.round(amount * 100),
+      currency
     };
 
     this.budgetService.createBudget(request).subscribe({

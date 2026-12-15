@@ -1,5 +1,5 @@
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, disabled } from '@angular/forms/signals';
 import { DecimalPipe } from '@angular/common';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,7 +19,7 @@ export interface TransactionEditSheetData {
 @Component({
   selector: 'app-transaction-edit-sheet',
   imports: [
-    FormsModule,
+    FormField,
     DecimalPipe,
     MatFormFieldModule,
     MatInputModule,
@@ -50,15 +50,12 @@ export interface TransactionEditSheetData {
         </div>
       </div>
 
-      <form (ngSubmit)="saveMetadata()">
+      <form (submit)="$event.preventDefault(); saveMetadata()">
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Category</mat-label>
           <input
             matInput
-            [(ngModel)]="category"
-            name="category"
-            required
-            [disabled]="isSaving() || data.transaction.status === 'VOIDED'"
+            [formField]="editForm.category"
             placeholder="e.g. Groceries, Utilities" />
         </mat-form-field>
 
@@ -66,9 +63,7 @@ export interface TransactionEditSheetData {
           <mat-label>Note</mat-label>
           <input
             matInput
-            [(ngModel)]="note"
-            name="note"
-            [disabled]="isSaving() || data.transaction.status === 'VOIDED'"
+            [formField]="editForm.note"
             placeholder="Add details" />
         </mat-form-field>
 
@@ -97,7 +92,7 @@ export interface TransactionEditSheetData {
               mat-flat-button
               color="primary"
               type="submit"
-              [disabled]="isSaving() || isVoiding() || !category.trim()">
+              [disabled]="isSaving() || isVoiding() || editForm().invalid()">
               {{ isSaving() ? 'Saving...' : 'Save Changes' }}
             </button>
           }
@@ -191,15 +186,23 @@ export class TransactionEditSheetComponent {
   private readonly bottomSheetRef = inject(MatBottomSheetRef<TransactionEditSheetComponent>);
   private readonly budgetService = inject(BudgetService);
 
-  category = this.data.transaction.category ?? '';
-  note = this.data.transaction.note ?? '';
-
   readonly isSaving = signal(false);
   readonly isVoiding = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly editModel = signal({
+    category: this.data.transaction.category ?? '',
+    note: this.data.transaction.note ?? '',
+  });
+  readonly editForm = form(this.editModel, (schemaPath) => {
+    required(schemaPath.category, { message: 'Category is required' });
+    disabled(schemaPath.category, () => this.isSaving() || this.data.transaction.status === 'VOIDED');
+    disabled(schemaPath.note, () => this.isSaving() || this.data.transaction.status === 'VOIDED');
+  });
+
   async saveMetadata(): Promise<void> {
-    if (!this.category.trim()) {
+    const { category, note } = this.editModel();
+    if (!category.trim()) {
       return;
     }
     this.isSaving.set(true);
@@ -208,8 +211,8 @@ export class TransactionEditSheetComponent {
     try {
       await firstValueFrom(
         this.budgetService.updateTransactionMetadata(this.data.budgetId, this.data.transaction.id, {
-          category: this.category.trim(),
-          note: this.note.trim() ? this.note.trim() : undefined
+          category: category.trim(),
+          note: note.trim() ? note.trim() : undefined
         })
       );
       this.bottomSheetRef.dismiss({ updated: true });

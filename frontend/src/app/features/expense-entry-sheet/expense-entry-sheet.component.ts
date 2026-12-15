@@ -1,5 +1,5 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { form, FormField, required, min } from '@angular/forms/signals';
 import { DecimalPipe } from '@angular/common';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -20,7 +20,7 @@ export interface ExpenseEntrySheetData {
 @Component({
   selector: 'app-expense-entry-sheet',
   imports: [
-    FormsModule,
+    FormField,
     DecimalPipe,
     MatFormFieldModule,
     MatInputModule,
@@ -33,7 +33,7 @@ export interface ExpenseEntrySheetData {
       <div class="drag-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <h2>Log Transaction</h2>
-        <mat-button-toggle-group [(ngModel)]="type" name="txType" aria-label="Transaction Type">
+        <mat-button-toggle-group [formField]="txForm.type" aria-label="Transaction Type">
           <mat-button-toggle value="SPENDING">Expense</mat-button-toggle>
           <mat-button-toggle value="INCOME">Top-up</mat-button-toggle>
         </mat-button-toggle-group>
@@ -41,7 +41,7 @@ export interface ExpenseEntrySheetData {
 
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Budget</mat-label>
-        <mat-select [(ngModel)]="selectedBudgetId" name="budgetSelect">
+        <mat-select [formField]="txForm.selectedBudgetId">
           @for (budget of data.budgets; track budget.id) {
             <mat-option [value]="budget.id">
               {{ budget.title }} ({{ budget.currency }} {{ (budget.currentBalanceCents / 100) | number:'1.2-2' }} remaining)
@@ -56,23 +56,20 @@ export interface ExpenseEntrySheetData {
           matInput
           type="number"
           step="0.01"
-          min="0.01"
           inputmode="decimal"
-          [(ngModel)]="amount"
-          name="amountInput"
-          placeholder="0.00"
-          required />
+          [formField]="txForm.amount"
+          placeholder="0.00" />
         <span matTextPrefix class="amount-prefix">{{ selectedBudgetCurrency() }}&nbsp;</span>
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Category</mat-label>
-        <input matInput [(ngModel)]="category" name="categoryInput" placeholder="e.g. Groceries, Plumbing" required />
+        <input matInput [formField]="txForm.category" placeholder="e.g. Groceries, Plumbing" />
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Note (Optional)</mat-label>
-        <input matInput [(ngModel)]="note" name="noteInput" placeholder="Details or vendor" />
+        <input matInput [formField]="txForm.note" placeholder="Details or vendor" />
       </mat-form-field>
 
       @if (errorMessage()) {
@@ -85,7 +82,7 @@ export interface ExpenseEntrySheetData {
           mat-flat-button
           color="primary"
           type="button"
-          [disabled]="isSubmitting() || !amount || amount <= 0 || !selectedBudgetId || !category"
+          [disabled]="isSubmitting() || txForm().invalid()"
           (click)="submit()">
           {{ isSubmitting() ? 'Saving...' : 'Confirm & Save' }}
         </button>
@@ -152,39 +149,49 @@ export class ExpenseEntrySheetComponent {
   private readonly bottomSheetRef = inject(MatBottomSheetRef<ExpenseEntrySheetComponent>);
   private readonly budgetService = inject(BudgetService);
 
-  type: 'SPENDING' | 'INCOME' = 'SPENDING';
-  selectedBudgetId: string = this.data.defaultBudgetId ?? (this.data.budgets.length > 0 ? this.data.budgets[0].id : '');
-  amount: number | null = null;
-  category = '';
-  note = '';
+  readonly txModel = signal({
+    type: 'SPENDING' as 'SPENDING' | 'INCOME',
+    selectedBudgetId:
+      this.data.defaultBudgetId ?? (this.data.budgets.length > 0 ? this.data.budgets[0].id : ''),
+    amount: 0,
+    category: '',
+    note: '',
+  });
+  readonly txForm = form(this.txModel, (schemaPath) => {
+    required(schemaPath.selectedBudgetId);
+    min(schemaPath.amount, 0.01, { message: 'Amount must be greater than zero' });
+    required(schemaPath.category, { message: 'Category is required' });
+  });
 
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  selectedBudgetCurrency(): string {
-    const b = this.data.budgets.find(item => item.id === this.selectedBudgetId);
+  readonly selectedBudgetCurrency = computed((): string => {
+    const budgetId = this.txModel().selectedBudgetId;
+    const b = this.data.budgets.find(item => item.id === budgetId);
     return b ? b.currency : 'PEN';
-  }
+  });
 
   async submit(): Promise<void> {
-    if (!this.selectedBudgetId || !this.amount || this.amount <= 0 || !this.category.trim()) {
+    const { type, selectedBudgetId, amount, category, note } = this.txModel();
+    if (!selectedBudgetId || amount <= 0 || !category.trim()) {
       return;
     }
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    const amountCents = Math.round(this.amount * 100);
+    const amountCents = Math.round(amount * 100);
 
     const request: LogTransactionRequest = {
-      type: this.type,
+      type,
       amountCents,
-      category: this.category.trim(),
-      note: this.note.trim() ? this.note.trim() : undefined
+      category: category.trim(),
+      note: note.trim() ? note.trim() : undefined
     };
 
     try {
-      await firstValueFrom(this.budgetService.logTransaction(this.selectedBudgetId, request));
+      await firstValueFrom(this.budgetService.logTransaction(selectedBudgetId, request));
       this.bottomSheetRef.dismiss(true);
     } catch (err: unknown) {
       this.errorMessage.set('Failed to save transaction. Please check your network and balance.');

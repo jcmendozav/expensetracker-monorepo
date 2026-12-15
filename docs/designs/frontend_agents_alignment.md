@@ -87,20 +87,20 @@ Each phase is self-contained. If a session approaches token/context limits, stop
 
 Migrate each component from `FormsModule` (`[(ngModel)]` / `[ngModel]`) to Angular Signal Forms, removing `FormsModule` imports and updating its corresponding `*.spec.ts` to interact with form controls via Material Harnesses and `await fixture.whenStable()`.
 
-- [ ] **3.1 Batch A — Auth & Dialogs/Sheets (5 components)**
-  - [ ] `frontend/src/app/features/login/login.component.ts` (+ `.html` / `.spec.ts`)
-  - [ ] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/household-dialog/household-create-dialog.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.ts` (+ `.spec.ts`)
-  - [ ] **Batch A Gate:** `cd frontend && npm run build && npm test -- --watch=false`
-- [ ] **3.2 Batch B — Feature Pages & Transfer Modal (5 components)**
-  - [ ] `frontend/src/app/features/budget-create/budget-create.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/budget-settings/budget-settings.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/household-create/household-create.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/household-settings/household-settings.component.ts` (+ `.spec.ts`)
-  - [ ] `frontend/src/app/features/transfer-modal/transfer-modal.component.ts` (+ `.spec.ts`)
-  - [ ] **Phase 3 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
+- [x] **3.1 Batch A — Auth & Dialogs/Sheets (5 components)**
+  - [x] `frontend/src/app/features/login/login.component.ts` (+ `.html` / `.spec.ts`)
+  - [x] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/household-dialog/household-create-dialog.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.ts` (+ `.spec.ts`)
+  - [x] **Batch A Gate:** `cd frontend && npm run build && npm test -- --watch=false`
+- [x] **3.2 Batch B — Feature Pages & Transfer Modal (5 components)**
+  - [x] `frontend/src/app/features/budget-create/budget-create.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/budget-settings/budget-settings.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/household-create/household-create.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/household-settings/household-settings.component.ts` (+ `.spec.ts`)
+  - [x] `frontend/src/app/features/transfer-modal/transfer-modal.component.ts` (+ `.spec.ts`)
+  - [x] **Phase 3 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
 
 ---
 
@@ -113,16 +113,16 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 
 - [ ] `frontend/src/app/core/components/navbar/navbar.component.spec.ts`
 - [ ] `frontend/src/app/features/activity-drawer/activity-drawer.component.spec.ts`
-- [ ] `frontend/src/app/features/budget-create/budget-create.component.spec.ts`
+- [x] `frontend/src/app/features/budget-create/budget-create.component.spec.ts`
 - [ ] `frontend/src/app/features/budget-detail/budget-detail.component.spec.ts`
-- [ ] `frontend/src/app/features/budget-settings/budget-settings.component.spec.ts`
+- [x] `frontend/src/app/features/budget-settings/budget-settings.component.spec.ts`
 - [ ] `frontend/src/app/features/dashboard/dashboard.component.spec.ts` (2 `detectChanges()` calls)
-- [ ] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.spec.ts`
-- [ ] `frontend/src/app/features/household-create/household-create.component.spec.ts`
-- [ ] `frontend/src/app/features/household-settings/household-settings.component.spec.ts`
-- [ ] `frontend/src/app/features/login/login.component.spec.ts`
-- [ ] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.spec.ts`
-- [ ] `frontend/src/app/features/transfer-modal/transfer-modal.component.spec.ts`
+- [x] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.spec.ts`
+- [x] `frontend/src/app/features/household-create/household-create.component.spec.ts`
+- [x] `frontend/src/app/features/household-settings/household-settings.component.spec.ts`
+- [x] `frontend/src/app/features/login/login.component.spec.ts`
+- [x] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.spec.ts`
+- [x] `frontend/src/app/features/transfer-modal/transfer-modal.component.spec.ts`
 - [ ] **Phase 4 Final Verification Gate:**
   - `cd frontend && npm run build`
   - `cd frontend && npm test -- --watch=false`
@@ -136,3 +136,4 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 - **2026-12-14:** Drafted design plan from GitHub issue #15 and verified baseline (`16` test files, `50` passing tests, `0` code changes made).
 - **2026-12-14:** Completed **Phase 1** (TypeScript reliability, unhandled Promise in `auth.service.ts`, `host` metadata + `isMobile` signal in `app.component.ts`, removed `standalone: true`, and migrated all 11 `Eager` components to `OnPush`). `npm run build` and `npm test -- --watch=false` (16 files, 50/50 tests) passed. Ready for **Phase 2**.
 - **2026-12-15:** Completed **Phase 2** (centralized factories in `frontend/src/app/testing/factories.ts`, 4 missing specs for `app.component`, `auth.interceptor`, `budget-create-dialog`, and `household-create-dialog`, plus expanded `login.component.spec.ts` with Material Harnesses & `whenStable()`). `npm run build` and `npm test -- --watch=false` (20 files, 65/65 tests) passed. Ready for **Phase 3**.
+- **2026-12-15:** Completed **Phase 3** (migrated all 10 `FormsModule` components across Batches A & B to Angular Signal Forms `form()` + `[formField]` and modernized all 7 form specs to `whenStable()`, factories, and Material Harnesses; 0 `FormsModule` references remain). `npm run build` and `npm test -- --watch=false` (20 files, 65/65 tests) passed. Only 4 non-form specs remain for **Phase 4** (`navbar`, `activity-drawer`, `budget-detail`, `dashboard`).

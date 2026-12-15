@@ -1,45 +1,42 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import type { HarnessLoader } from '@angular/cdk/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { type Mock, vi } from 'vitest';
 import { TransferModalComponent } from './transfer-modal.component';
 import { BudgetService } from '../../core/services/budget.service';
-import type { Budget } from '../../core/models/budget.model';
-import type { LedgerTransaction, TransferResult } from '../../core/models/ledger.model';
+import type { TransferResult } from '../../core/models/ledger.model';
+import { createMockBudget, createMockTransaction } from '../../testing/factories';
 
 describe('TransferModalComponent', () => {
   let component: TransferModalComponent;
   let fixture: ComponentFixture<TransferModalComponent>;
+  let loader: HarnessLoader;
   let mockBudgetService: { transferFunds: Mock };
   let mockDialogRef: { close: Mock };
 
-  const mockBudgets: Budget[] = [
-    {
+  const mockBudgets = [
+    createMockBudget({
       id: 'bdg-1',
       householdId: 'hh-1',
-      ownerId: 'user-1',
       title: 'Groceries',
       currency: 'PEN',
       initialAmountCents: 100000,
       currentBalanceCents: 80000,
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z'
-    },
-    {
+    }),
+    createMockBudget({
       id: 'bdg-2',
       householdId: 'hh-1',
-      ownerId: 'user-1',
       title: 'Savings',
       currency: 'USD',
       initialAmountCents: 50000,
       currentBalanceCents: 50000,
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z'
-    }
+    }),
   ];
 
   beforeEach(async () => {
@@ -56,77 +53,78 @@ describe('TransferModalComponent', () => {
           provide: MAT_DIALOG_DATA,
           useValue: {
             budgets: mockBudgets,
-            defaultSourceBudgetId: 'bdg-1'
-          }
-        }
-      ]
+            defaultSourceBudgetId: 'bdg-1',
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TransferModalComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
   });
 
-  it('should initialize with source and target budgets', () => {
+  it('initializes with source and target budgets', () => {
     expect(component).toBeTruthy();
-    expect(component.sourceBudgetId).toBe('bdg-1');
-    expect(component.targetBudgetId).toBe('bdg-2');
+    expect(component.transferModel().sourceBudgetId).toBe('bdg-1');
+    expect(component.transferModel().targetBudgetId).toBe('bdg-2');
     expect(component.isCrossCurrency()).toBe(true);
   });
 
-  it('should submit transfer with integer minor units and close dialog on success', () => {
-    const mockTx: LedgerTransaction = {
+  it('submits transfer with integer minor units and closes dialog on success', async () => {
+    const mockTx = createMockTransaction({
       id: 'tx-100',
       householdId: 'hh-1',
       budgetId: 'bdg-1',
       type: 'TRANSFER_OUT',
-      status: 'COMMITTED',
       amountCents: 5000,
       balanceAfterCents: 75000,
       category: 'Transfer',
-      transactionDate: '2026-01-01T00:00:00Z',
-      createdBy: 'user-1',
-      createdByName: 'User',
-      createdAt: '2026-01-01T00:00:00Z'
-    };
+    });
 
     const mockResult: TransferResult = {
       transferGroupId: 'tg-100',
       sourceTransaction: mockTx,
-      targetTransaction: { ...mockTx, id: 'tx-101', budgetId: 'bdg-2', type: 'TRANSFER_IN' },
+      targetTransaction: createMockTransaction({ ...mockTx, id: 'tx-101', budgetId: 'bdg-2', type: 'TRANSFER_IN' }),
       sourceRemainingBalanceCents: 75000,
-      targetRemainingBalanceCents: 51333
+      targetRemainingBalanceCents: 51333,
     };
 
     mockBudgetService.transferFunds.mockReturnValue(of(mockResult));
 
-    component.sourceAmount = 50;
-    component.exchangeRate = 0.2667;
-    component.note = 'Test transfer';
+    const inputs = await loader.getAllHarnesses(MatInputHarness);
+    await inputs[0].setValue('50');
+    await inputs[1].setValue('0.2666');
+    await inputs[2].setValue('Moving to USD savings');
 
-    component.submit();
+    const submitBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Confirm transfer' }));
+    await submitBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.transferFunds).toHaveBeenCalledWith({
       sourceBudgetId: 'bdg-1',
       targetBudgetId: 'bdg-2',
       sourceAmountCents: 5000,
-      exchangeRate: 0.2667,
-      note: 'Test transfer'
+      exchangeRate: 0.2666,
+      note: 'Moving to USD savings',
     });
     expect(mockDialogRef.close).toHaveBeenCalledWith(mockResult);
   });
 
-  it('should set error message on HTTP error', () => {
-    const errorResponse = new HttpErrorResponse({
-      status: 400,
-      error: { message: 'Insufficient funds' }
-    });
-    mockBudgetService.transferFunds.mockReturnValue(throwError(() => errorResponse));
+  it('shows error banner when transfer fails with insufficient funds', async () => {
+    mockBudgetService.transferFunds.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ error: { message: 'Insufficient funds' }, status: 400 })),
+    );
 
-    component.sourceAmount = 50;
-    component.submit();
+    const inputs = await loader.getAllHarnesses(MatInputHarness);
+    await inputs[0].setValue('5000');
+
+    const submitBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Confirm transfer' }));
+    await submitBtn.click();
+    await fixture.whenStable();
 
     expect(component.errorMessage()).toBe('Insufficient funds');
-    expect(component.isSubmitting()).toBe(false);
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
   });
 });
