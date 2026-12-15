@@ -65,21 +65,21 @@ Each phase is self-contained. If a session approaches token/context limits, stop
 
 ### Phase 2 — Test Foundations: Centralized Factories & Missing Specs
 
-- [ ] **2.1 Centralized test data factories**
+- [x] **2.1 Centralized test data factories**
   - Create `frontend/src/app/testing/factories.ts` with `Partial<T>` override helpers:
     - `createMockHousehold(...)`
     - `createMockHouseholdInvitation(...)`
     - `createMockBudget(...)`
     - `createMockTransaction(...)`
     - `createMockNotification(...)`
-- [ ] **2.2 Add 4 missing `*.spec.ts` files** (using `await fixture.whenStable()`, BDD `describe`/`it`, and `@angular/cdk/testing` Material Harnesses):
-  - [ ] `frontend/src/app/app.component.spec.ts` (including `window:resize` host behavior & sidenav state)
-  - [ ] `frontend/src/app/core/interceptors/auth.interceptor.spec.ts` (attaches `Bearer <token>` for `/api/v1/*`, handles missing token)
-  - [ ] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.spec.ts`
-  - [ ] `frontend/src/app/features/household-dialog/household-create-dialog.component.spec.ts`
-- [ ] **2.3 Strengthen shallow smoke tests before Phase 3**
+- [x] **2.2 Add 4 missing `*.spec.ts` files** (using `await fixture.whenStable()`, BDD `describe`/`it`, and `@angular/cdk/testing` Material Harnesses):
+  - [x] `frontend/src/app/app.component.spec.ts` (including `window:resize` host behavior & sidenav state)
+  - [x] `frontend/src/app/core/interceptors/auth.interceptor.spec.ts` (attaches `Bearer <token>` for `/api/v1/*`, handles missing token)
+  - [x] `frontend/src/app/features/budget-dialog/budget-create-dialog.component.spec.ts`
+  - [x] `frontend/src/app/features/household-dialog/household-create-dialog.component.spec.ts`
+- [x] **2.3 Strengthen shallow smoke tests before Phase 3**
   - Expand `frontend/src/app/features/login/login.component.spec.ts` to cover form submission, Google sign-in, and error display via Material Harnesses.
-- [ ] **Phase 2 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
+- [x] **Phase 2 Checkpoint Gate:** `cd frontend && npm run build && npm test -- --watch=false`
 
 ---
 
@@ -135,3 +135,4 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 
 - **2026-12-14:** Drafted design plan from GitHub issue #15 and verified baseline (`16` test files, `50` passing tests, `0` code changes made).
 - **2026-12-14:** Completed **Phase 1** (TypeScript reliability, unhandled Promise in `auth.service.ts`, `host` metadata + `isMobile` signal in `app.component.ts`, removed `standalone: true`, and migrated all 11 `Eager` components to `OnPush`). `npm run build` and `npm test -- --watch=false` (16 files, 50/50 tests) passed. Ready for **Phase 2**.
+- **2026-12-15:** Completed **Phase 2** (centralized factories in `frontend/src/app/testing/factories.ts`, 4 missing specs for `app.component`, `auth.interceptor`, `budget-create-dialog`, and `household-create-dialog`, plus expanded `login.component.spec.ts` with Material Harnesses & `whenStable()`). `npm run build` and `npm test -- --watch=false` (20 files, 65/65 tests) passed. Ready for **Phase 3**.
