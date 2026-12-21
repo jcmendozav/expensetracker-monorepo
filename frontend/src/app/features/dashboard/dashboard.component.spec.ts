@@ -1,37 +1,35 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { DashboardComponent } from './dashboard.component';
 import { HouseholdService } from '../../core/services/household.service';
 import { BudgetService } from '../../core/services/budget.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AuthService } from '../../core/services/auth.service';
+import { createMockHousehold } from '../../testing/factories';
 
 describe('DashboardComponent', () => {
   let component: DashboardComponent;
   let fixture: ComponentFixture<DashboardComponent>;
 
-  const mockHousehold = {
+  const mockHousehold = createMockHousehold({
     id: 'hh_123',
     name: 'Mendoza Family',
-    status: 'ACTIVE' as const,
     baseCurrencies: ['PEN', 'USD'],
     balancesByCurrency: { PEN: 1420000, USD: 85000 },
     ownerId: 'usr_carlos_123',
     members: {},
     memberIds: ['usr_carlos_123'],
-    createdAt: '',
-    updatedAt: ''
-  };
+  });
 
   const mockHouseholdService = {
     getCurrentHousehold: () => of(mockHousehold),
     getPendingInvitations: () => of([]),
     createHousehold: () => of(mockHousehold),
     acceptInvitation: () => of(mockHousehold),
-    declineInvitation: () => of(undefined)
+    declineInvitation: () => of(undefined),
   };
 
   const mockBudgetService = {
@@ -40,19 +38,19 @@ describe('DashboardComponent', () => {
     listTransactions: () => of([]),
     logTransaction: () => of({}),
     transferFunds: () => of({}),
-    voidTransaction: () => of({})
+    voidTransaction: () => of({}),
   };
 
   const mockNotificationService = {
     getFeed: () => of({ items: [], nextCursor: undefined }),
     markAsRead: () => of({ id: 'n1', isRead: true }),
-    markAllAsRead: () => of({ updatedCount: 0 })
+    markAllAsRead: () => of({ updatedCount: 0 }),
   };
 
   const mockAuthService = {
     user: signal({ uid: 'usr_carlos_123', email: 'carlos@example.com', displayName: 'Carlos' }),
     getToken: () => Promise.resolve('mock-token'),
-    logout: () => of(undefined)
+    logout: () => of(undefined),
   };
 
   beforeEach(async () => {
@@ -64,18 +62,19 @@ describe('DashboardComponent', () => {
         { provide: HouseholdService, useValue: mockHouseholdService },
         { provide: BudgetService, useValue: mockBudgetService },
         { provide: NotificationService, useValue: mockNotificationService },
-        { provide: AuthService, useValue: mockAuthService }
-      ]
+        { provide: AuthService, useValue: mockAuthService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
-  it('should create and load household liquidity', async () => {
+  it('creates and loads household liquidity', async () => {
     await component.loadAll();
-    fixture.detectChanges();
+    await fixture.whenStable();
+
     expect(component).toBeTruthy();
     expect(component.household()?.name).toBe('Mendoza Family');
     expect(component.currenciesList()).toEqual(['PEN', 'USD']);

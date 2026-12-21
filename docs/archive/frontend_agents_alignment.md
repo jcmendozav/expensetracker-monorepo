@@ -111,23 +111,23 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 2. Adopt centralized factories from `frontend/src/app/testing/factories.ts`.
 3. Replace brittle CSS DOM queries with `@angular/cdk/testing` Material Harnesses.
 
-- [ ] `frontend/src/app/core/components/navbar/navbar.component.spec.ts`
-- [ ] `frontend/src/app/features/activity-drawer/activity-drawer.component.spec.ts`
+- [x] `frontend/src/app/core/components/navbar/navbar.component.spec.ts`
+- [x] `frontend/src/app/features/activity-drawer/activity-drawer.component.spec.ts`
 - [x] `frontend/src/app/features/budget-create/budget-create.component.spec.ts`
-- [ ] `frontend/src/app/features/budget-detail/budget-detail.component.spec.ts`
+- [x] `frontend/src/app/features/budget-detail/budget-detail.component.spec.ts`
 - [x] `frontend/src/app/features/budget-settings/budget-settings.component.spec.ts`
-- [ ] `frontend/src/app/features/dashboard/dashboard.component.spec.ts` (2 `detectChanges()` calls)
+- [x] `frontend/src/app/features/dashboard/dashboard.component.spec.ts` (2 `detectChanges()` calls)
 - [x] `frontend/src/app/features/expense-entry-sheet/expense-entry-sheet.component.spec.ts`
 - [x] `frontend/src/app/features/household-create/household-create.component.spec.ts`
 - [x] `frontend/src/app/features/household-settings/household-settings.component.spec.ts`
 - [x] `frontend/src/app/features/login/login.component.spec.ts`
 - [x] `frontend/src/app/features/transaction-edit-sheet/transaction-edit-sheet.component.spec.ts`
 - [x] `frontend/src/app/features/transfer-modal/transfer-modal.component.spec.ts`
-- [ ] **Phase 4 Final Verification Gate:**
-  - `cd frontend && npm run build`
-  - `cd frontend && npm test -- --watch=false`
-  - Manual browser smoke check (`cd frontend && npm start`)
-  - Move this design doc to `docs/archive/` once all acceptance criteria in issue #15 are verified.
+- [x] **Phase 4 Final Verification Gate:**
+  - [x] `cd frontend && npm run build`
+  - [x] `cd frontend && npm test -- --watch=false`
+  - [x] Manual browser smoke check (`cd frontend && npm start`)
+  - [x] Move this design doc to `docs/archive/` once all acceptance criteria in issue #15 are verified.
 
 ---
 
@@ -137,3 +137,4 @@ Update all remaining existing component specs (13 `fixture.detectChanges()` occu
 - **2026-12-14:** Completed **Phase 1** (TypeScript reliability, unhandled Promise in `auth.service.ts`, `host` metadata + `isMobile` signal in `app.component.ts`, removed `standalone: true`, and migrated all 11 `Eager` components to `OnPush`). `npm run build` and `npm test -- --watch=false` (16 files, 50/50 tests) passed. Ready for **Phase 2**.
 - **2026-12-15:** Completed **Phase 2** (centralized factories in `frontend/src/app/testing/factories.ts`, 4 missing specs for `app.component`, `auth.interceptor`, `budget-create-dialog`, and `household-create-dialog`, plus expanded `login.component.spec.ts` with Material Harnesses & `whenStable()`). `npm run build` and `npm test -- --watch=false` (20 files, 65/65 tests) passed. Ready for **Phase 3**.
 - **2026-12-15:** Completed **Phase 3** (migrated all 10 `FormsModule` components across Batches A & B to Angular Signal Forms `form()` + `[formField]` and modernized all 7 form specs to `whenStable()`, factories, and Material Harnesses; 0 `FormsModule` references remain). `npm run build` and `npm test -- --watch=false` (20 files, 65/65 tests) passed. Only 4 non-form specs remain for **Phase 4** (`navbar`, `activity-drawer`, `budget-detail`, `dashboard`).
+- **2026-12-21:** Completed **Phase 4** automated work (modernized remaining 4 specs: `navbar`, `activity-drawer`, `budget-detail`, `dashboard` to `await fixture.whenStable()`, centralized factories, and `MatButtonHarness`). Full legacy-pattern audit returned 0 matches (`detectChanges(`, `FormsModule`, `standalone: true`, `ChangeDetectionStrategy.Eager`, `@HostListener`, `: any`). `npm run build` and `npm test -- --watch=false` (20 files, 66/66 tests) passed. Manual browser smoke check passed; archived design doc to `docs/archive/frontend_agents_alignment.md`.
