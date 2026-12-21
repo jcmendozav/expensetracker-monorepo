@@ -1,30 +1,31 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import type { HarnessLoader } from '@angular/cdk/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { BudgetSettingsComponent } from './budget-settings.component';
 import { BudgetService } from '../../core/services/budget.service';
-import type { Budget } from '../../core/models/budget.model';
+import { createMockBudget } from '../../testing/factories';
 
 describe('BudgetSettingsComponent', () => {
   let component: BudgetSettingsComponent;
   let fixture: ComponentFixture<BudgetSettingsComponent>;
+  let loader: HarnessLoader;
   let mockBudgetService: { getBudget: Mock; updateBudget: Mock; archiveBudget: Mock };
   let router: Router;
 
-  const mockBudget: Budget = {
+  const mockBudget = createMockBudget({
     id: 'bdg-1',
     householdId: 'hh-1',
-    ownerId: 'user-1',
     title: 'Groceries',
     currency: 'PEN',
     initialAmountCents: 100000,
     currentBalanceCents: 80000,
-    status: 'ACTIVE',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z'
-  };
+  });
 
   beforeEach(async () => {
     mockBudgetService = {
@@ -45,12 +46,12 @@ describe('BudgetSettingsComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) => (key === 'id' ? 'bdg-1' : null)
-              }
-            }
-          }
-        }
-      ]
+                get: (key: string) => (key === 'id' ? 'bdg-1' : null),
+              },
+            },
+          },
+        },
+      ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
@@ -58,42 +59,51 @@ describe('BudgetSettingsComponent', () => {
 
     fixture = TestBed.createComponent(BudgetSettingsComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
   });
 
-  it('should load budget and initialize fields', () => {
+  it('loads budget and initializes fields', () => {
     expect(component).toBeTruthy();
-    expect(component.title).toBe('Groceries');
-    expect(component.amount).toBe(1000);
+    expect(component.settingsModel().title).toBe('Groceries');
+    expect(component.settingsModel().amount).toBe(1000);
   });
 
-  it('should update budget with integer cents and navigate', () => {
-    mockBudgetService.updateBudget.mockReturnValue(of({
-      ...mockBudget,
-      title: 'Updated Groceries',
-      initialAmountCents: 120000
-    }));
+  it('updates budget with integer cents through Material inputs and navigates', async () => {
+    mockBudgetService.updateBudget.mockReturnValue(
+      of(
+        createMockBudget({
+          ...mockBudget,
+          title: 'Updated Groceries',
+          initialAmountCents: 120000,
+        }),
+      ),
+    );
 
-    component.title = 'Updated Groceries';
-    component.amount = 1200;
+    const inputs = await loader.getAllHarnesses(MatInputHarness);
+    await inputs[0].setValue('Updated Groceries');
+    await inputs[1].setValue('1200');
 
-    component.saveSettings();
+    const saveBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }));
+    await saveBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.updateBudget).toHaveBeenCalledWith('bdg-1', {
       title: 'Updated Groceries',
-      initialAmountCents: 120000
+      initialAmountCents: 120000,
     });
     expect(router.navigate).toHaveBeenCalledWith(['/budgets', 'bdg-1']);
   });
 
-  it('should archive budget and navigate to dashboard', () => {
+  it('archives budget and navigates to dashboard', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    mockBudgetService.archiveBudget.mockReturnValue(of({
-      ...mockBudget,
-      status: 'ARCHIVED'
-    }));
+    mockBudgetService.archiveBudget.mockReturnValue(
+      of(createMockBudget({ ...mockBudget, status: 'ARCHIVED' })),
+    );
 
-    component.archiveBudget();
+    const archiveBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Archive budget' }));
+    await archiveBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.archiveBudget).toHaveBeenCalledWith('bdg-1');
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);

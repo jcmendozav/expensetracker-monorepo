@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, required, email } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { firstValueFrom } from 'rxjs';
@@ -14,10 +14,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 @Component({
   selector: 'app-login',
-  standalone: true,
   imports: [
     MatDividerModule,
-    FormsModule,
+    FormField,
     MatIcon,
     MatButtonModule,
     MatInputModule,
@@ -31,13 +30,20 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
-  private authService = inject(AuthService);
-  private router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  email = signal('');
-  password = signal('');
-  errorMessage = signal('');
-  isLoading = signal(true);
+  readonly credentialsModel = signal({
+    email: '',
+    password: '',
+  });
+  readonly credentialsForm = form(this.credentialsModel, (schemaPath) => {
+    required(schemaPath.email, { message: 'Email is required' });
+    email(schemaPath.email, { message: 'Enter a valid email address' });
+    required(schemaPath.password, { message: 'Password is required' });
+  });
+  readonly errorMessage = signal('');
+  readonly isLoading = signal(true);
 
   constructor() {
     effect(() => {
@@ -50,8 +56,8 @@ export class LoginComponent {
   }
 
   ngOnInit(): void {
-    this.authService.getRedirectResult().catch((error) => {
-      this.errorMessage.set(error.message);
+    this.authService.getRedirectResult().catch((error: unknown) => {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Sign-in redirect failed.');
     });
   }
 
@@ -59,9 +65,10 @@ export class LoginComponent {
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
-      await firstValueFrom(this.authService.login(this.email(), this.password()));
-    } catch (error: any) {
-      this.errorMessage.set(error.message);
+      const { email: userEmail, password } = this.credentialsModel();
+      await firstValueFrom(this.authService.login(userEmail, password));
+    } catch (error: unknown) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Sign-in failed. Please try again.');
     } finally {
       this.isLoading.set(false);
     }
@@ -72,7 +79,7 @@ export class LoginComponent {
     this.errorMessage.set('');
     try {
       await this.authService.loginWithGoogle();
-    } catch (error: any) {
+    } catch (_error: unknown) {
       this.errorMessage.set('Google Sign-In failed. Please try again.');
     } finally {
       this.isLoading.set(false);

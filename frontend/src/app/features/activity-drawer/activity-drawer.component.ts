@@ -107,7 +107,7 @@ import { HouseholdService } from '../../core/services/household.service';
       </div>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .drawer-panel {
       width: 340px;

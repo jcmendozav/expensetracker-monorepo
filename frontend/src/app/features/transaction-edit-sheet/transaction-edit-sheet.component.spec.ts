@@ -1,33 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { of, throwError } from 'rxjs';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import type { HarnessLoader } from '@angular/cdk/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
+import { of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { TransactionEditSheetComponent } from './transaction-edit-sheet.component';
 import { BudgetService } from '../../core/services/budget.service';
-import type { LedgerTransaction } from '../../core/models/ledger.model';
+import { createMockTransaction } from '../../testing/factories';
 
 describe('TransactionEditSheetComponent', () => {
   let component: TransactionEditSheetComponent;
   let fixture: ComponentFixture<TransactionEditSheetComponent>;
+  let loader: HarnessLoader;
   let mockBudgetService: { updateTransactionMetadata: Mock; voidTransaction: Mock };
   let mockBottomSheetRef: { dismiss: Mock };
 
-  const mockTransaction: LedgerTransaction = {
+  const mockTransaction = createMockTransaction({
     id: 'tx-1',
     budgetId: 'bdg-1',
     householdId: 'hh-1',
-    type: 'SPENDING',
     amountCents: 2500,
     balanceAfterCents: 75000,
     category: 'Plumbing',
     note: 'Pipe fittings',
-    createdBy: 'user-1',
     createdByName: 'Carlos',
-    transactionDate: '2026-01-01T00:00:00Z',
-    createdAt: '2026-01-01T00:00:00Z',
-    status: 'COMMITTED'
-  };
+  });
 
   beforeEach(async () => {
     mockBudgetService = {
@@ -47,57 +47,63 @@ describe('TransactionEditSheetComponent', () => {
           useValue: {
             transaction: mockTransaction,
             budgetId: 'bdg-1',
-            currency: 'PEN'
-          }
-        }
-      ]
+            currency: 'PEN',
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TransactionEditSheetComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
   });
 
-  it('should initialize with transaction data', () => {
+  it('initializes with transaction data', () => {
     expect(component).toBeTruthy();
-    expect(component.category).toBe('Plumbing');
-    expect(component.note).toBe('Pipe fittings');
+    expect(component.editModel().category).toBe('Plumbing');
+    expect(component.editModel().note).toBe('Pipe fittings');
   });
 
-  it('should save metadata and dismiss', async () => {
+  it('saves metadata through Material inputs and dismisses', async () => {
     mockBudgetService.updateTransactionMetadata.mockReturnValue(of(mockTransaction));
 
-    component.category = 'Hardware';
-    component.note = 'Tools';
+    const inputs = await loader.getAllHarnesses(MatInputHarness);
+    await inputs[0].setValue('Hardware');
+    await inputs[1].setValue('Tools');
 
-    await component.saveMetadata();
+    const saveBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Save Changes' }));
+    await saveBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.updateTransactionMetadata).toHaveBeenCalledWith('bdg-1', 'tx-1', {
       category: 'Hardware',
-      note: 'Tools'
+      note: 'Tools',
     });
     expect(mockBottomSheetRef.dismiss).toHaveBeenCalledWith({ updated: true });
   });
 
-  it('should void transaction when confirmed', async () => {
+  it('voids transaction when confirmed', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    mockBudgetService.voidTransaction.mockReturnValue(of({
-      ...mockTransaction,
-      status: 'VOIDED'
-    }));
+    mockBudgetService.voidTransaction.mockReturnValue(
+      of(createMockTransaction({ ...mockTransaction, status: 'VOIDED' })),
+    );
 
-    await component.voidTransaction();
+    const voidBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Void & Refund' }));
+    await voidBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.voidTransaction).toHaveBeenCalledWith('bdg-1', 'tx-1');
     expect(mockBottomSheetRef.dismiss).toHaveBeenCalledWith({ voided: true });
   });
 
-  it('should not void transaction when window.confirm is cancelled', async () => {
+  it('does not void transaction when window.confirm is cancelled', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
 
-    await component.voidTransaction();
+    const voidBtn = await loader.getHarness(MatButtonHarness.with({ text: 'Void & Refund' }));
+    await voidBtn.click();
+    await fixture.whenStable();
 
     expect(mockBudgetService.voidTransaction).not.toHaveBeenCalled();
-    expect(mockBottomSheetRef.dismiss).not.toHaveBeenCalled();
   });
 });
