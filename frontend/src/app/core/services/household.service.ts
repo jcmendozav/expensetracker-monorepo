@@ -17,8 +17,16 @@ export class HouseholdService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/v1`;
 
+  listHouseholds(): Observable<Household[]> {
+    return this.http.get<Household[]>(`${this.baseUrl}/households`);
+  }
+
   getCurrentHousehold(): Observable<Household> {
     return this.http.get<Household>(`${this.baseUrl}/households/current`);
+  }
+
+  setActiveHousehold(householdId: string): Observable<Household> {
+    return this.http.put<Household>(`${this.baseUrl}/households/current`, { householdId });
   }
 
   createHousehold(request: CreateHouseholdRequest): Observable<Household> {
@@ -43,6 +51,13 @@ export class HouseholdService {
 
   getHouseholdInvitations(householdId: string): Observable<HouseholdInvitation[]> {
     return this.http.get<HouseholdInvitation[]>(`${this.baseUrl}/households/${householdId}/invitations`);
+  }
+
+  resendInvitation(householdId: string, invitationId: string): Observable<HouseholdInvitation> {
+    return this.http.post<HouseholdInvitation>(
+      `${this.baseUrl}/households/${householdId}/invitations/${invitationId}/resend`,
+      null
+    );
   }
 
   cancelInvitation(householdId: string, invitationId: string): Observable<void> {

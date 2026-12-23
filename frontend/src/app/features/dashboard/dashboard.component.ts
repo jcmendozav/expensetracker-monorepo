@@ -9,6 +9,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { MatBadgeModule } from '@angular/material/badge';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatDividerModule } from '@angular/material/divider';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../core/services/auth.service';
@@ -39,6 +41,8 @@ import { TransactionEditSheetComponent } from '../transaction-edit-sheet/transac
     MatDialogModule,
     MatBottomSheetModule,
     MatBadgeModule,
+    MatMenuModule,
+    MatDividerModule,
     ActivityDrawerComponent
   ],
   templateUrl: './dashboard.component.html',
@@ -54,6 +58,7 @@ export class DashboardComponent implements OnInit {
   private readonly bottomSheet = inject(MatBottomSheet);
 
   readonly household = signal<Household | null>(null);
+  readonly households = signal<Household[]>([]);
   readonly budgets = signal<Budget[]>([]);
   readonly summary = signal<LiquiditySummary | null>(null);
   readonly pendingInvitations = signal<HouseholdInvitation[]>([]);
@@ -66,6 +71,21 @@ export class DashboardComponent implements OnInit {
 
   readonly unreadCount = computed(() => this.notifications().filter(n => !n.isRead).length);
   readonly selectedBudget = computed(() => this.budgets().find(b => b.id === this.selectedBudgetId()) ?? null);
+  readonly ownedHouseholds = computed(() => {
+    const uid = this.authService.user()?.uid;
+    if (!uid) return [];
+    return this.households().filter(h => h.ownerId === uid);
+  });
+  readonly sharedHouseholds = computed(() => {
+    const uid = this.authService.user()?.uid;
+    if (!uid) return [];
+    return this.households().filter(h => h.ownerId !== uid);
+  });
+  readonly activeHouseholdRoleLabel = computed(() => {
+    const hh = this.household();
+    if (!hh) return '';
+    return this.getHouseholdRoleLabel(hh);
+  });
   readonly currenciesList = computed(() => {
     const s = this.summary();
     return s ? Object.keys(s.balancesByCurrency) : [];
@@ -83,36 +103,57 @@ export class DashboardComponent implements OnInit {
       const invites = await firstValueFrom(this.householdService.getPendingInvitations());
       this.pendingInvitations.set(invites);
 
-      // 2. Fetch current active household
+      // 2. Fetch all households and current active household
       let hh: Household | null = null;
       try {
-        hh = await firstValueFrom(this.householdService.getCurrentHousehold());
+        const [allHouseholds, currentHh] = await Promise.all([
+          firstValueFrom(this.householdService.listHouseholds()),
+          firstValueFrom(this.householdService.getCurrentHousehold())
+        ]);
+        this.households.set(allHouseholds);
+        hh = currentHh;
         this.household.set(hh);
       } catch (err: unknown) {
         if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.households.set([]);
           this.household.set(null);
         } else {
           console.error('Error fetching household', err);
         }
       }
 
-      // 3. If household exists, fetch budgets & liquidity
+      // 3. If household exists, fetch budgets & liquidity independently so feed failure never hides budgets
       if (hh) {
-        const [budgetsRes, summaryRes, notifsRes] = await Promise.all([
+        const [budgetsResult, summaryResult, notifsResult] = await Promise.allSettled([
           firstValueFrom(this.budgetService.listBudgets(hh.id)),
           firstValueFrom(this.budgetService.getSummary(hh.id)),
           firstValueFrom(this.notificationService.getFeed(20))
         ]);
 
-        this.budgets.set(budgetsRes.items);
-        this.summary.set(summaryRes);
-        this.notifications.set(notifsRes.items);
+        if (budgetsResult.status === 'fulfilled') {
+          this.budgets.set(budgetsResult.value.items);
+          if (this.selectedBudgetId() && budgetsResult.value.items.some(b => b.id === this.selectedBudgetId())) {
+            this.loadLedger(this.selectedBudgetId()!);
+          } else if (budgetsResult.value.items.length > 0) {
+            this.selectBudget(budgetsResult.value.items[0].id);
+          } else {
+            this.selectedBudgetId.set(null);
+            this.selectedBudgetLedger.set([]);
+          }
+        } else {
+          console.error('Failed to load budgets', budgetsResult.reason);
+        }
 
-        // If a budget was selected, refresh its ledger
-        if (this.selectedBudgetId()) {
-          this.loadLedger(this.selectedBudgetId()!);
-        } else if (budgetsRes.items.length > 0) {
-          this.selectBudget(budgetsRes.items[0].id);
+        if (summaryResult.status === 'fulfilled') {
+          this.summary.set(summaryResult.value);
+        } else {
+          console.error('Failed to load summary', summaryResult.reason);
+        }
+
+        if (notifsResult.status === 'fulfilled') {
+          this.notifications.set(notifsResult.value.items);
+        } else {
+          console.error('Failed to load notifications', notifsResult.reason);
         }
       }
     } catch (e: unknown) {
@@ -212,9 +253,45 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  async switchHousehold(householdId: string): Promise<void> {
+    if (this.household()?.id === householdId) return;
+    try {
+      await firstValueFrom(this.householdService.setActiveHousehold(householdId));
+      this.selectedBudgetId.set(null);
+      this.selectedBudgetLedger.set([]);
+      await this.loadAll();
+    } catch (e: unknown) {
+      console.error('Failed to switch household', e);
+    }
+  }
+
+  getHouseholdRoleLabel(hh: Household): string {
+    const uid = this.authService.user()?.uid;
+    if (uid && hh.ownerId === uid) {
+      return 'Owner';
+    }
+    const ownerName = hh.members?.[hh.ownerId]?.displayName;
+    return ownerName ? `Shared by ${ownerName} (Co-Owner)` : 'Shared (Co-Owner)';
+  }
+
+  getHouseholdSummaryMeta(hh: Household): string {
+    const count = hh.memberIds?.length ?? 1;
+    const memberLabel = count === 1 ? '1 member' : `${count} members`;
+    const currencies = hh.baseCurrencies?.join(', ') || '';
+    const uid = this.authService.user()?.uid;
+    const roleText = uid && hh.ownerId === uid
+      ? 'Owner'
+      : hh.members?.[hh.ownerId]?.displayName
+        ? `Shared by ${hh.members[hh.ownerId].displayName}`
+        : 'Shared';
+    return currencies ? `${roleText} • ${memberLabel} • ${currencies}` : `${roleText} • ${memberLabel}`;
+  }
+
   async acceptInvitation(invId: string): Promise<void> {
     try {
       await firstValueFrom(this.householdService.acceptInvitation(invId));
+      this.selectedBudgetId.set(null);
+      this.selectedBudgetLedger.set([]);
       this.loadAll();
     } catch (e: unknown) {
       console.error('Failed to accept invite', e);

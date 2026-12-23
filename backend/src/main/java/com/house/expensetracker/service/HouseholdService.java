@@ -2,6 +2,7 @@ package com.house.expensetracker.service;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,8 @@ import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.cloud.firestore.QuerySnapshot;
+import com.google.cloud.firestore.SetOptions;
+import com.google.cloud.firestore.WriteBatch;
 import com.house.expensetracker.dto.CreateHouseholdRequest;
 import com.house.expensetracker.dto.HouseholdDto;
 import com.house.expensetracker.dto.HouseholdMemberDto;
@@ -33,6 +36,7 @@ import com.house.expensetracker.model.HouseholdMember;
 public class HouseholdService {
 
     public static final String COLLECTION_NAME = "households";
+    public static final String USERS_COLLECTION = "users";
 
     private final Firestore firestore;
 
@@ -82,7 +86,10 @@ public class HouseholdService {
                 .build();
 
         try {
-            docRef.set(toFirestoreMap(household)).get();
+            WriteBatch batch = firestore.batch();
+            batch.set(docRef, toFirestoreMap(household));
+            setActiveHouseholdInBatch(batch, household.getId(), callerUid, now);
+            batch.commit().get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Interrupted while creating household", e);
@@ -93,11 +100,12 @@ public class HouseholdService {
         return toDto(household);
     }
 
-    public HouseholdDto getCurrentHousehold(String callerUid) {
+    public List<HouseholdDto> listHouseholds(String callerUid) {
         if (callerUid == null || callerUid.isBlank()) {
             throw new BadRequestException("Caller UID is required");
         }
 
+        List<Household> households = new ArrayList<>();
         try {
             ApiFuture<QuerySnapshot> future = getCollection()
                     .whereArrayContains("memberIds", callerUid)
@@ -107,17 +115,106 @@ public class HouseholdService {
             for (QueryDocumentSnapshot doc : docs) {
                 Household h = fromSnapshot(doc);
                 if (h != null && !"ARCHIVED".equalsIgnoreCase(h.getStatus())) {
-                    return toDto(h);
+                    households.add(h);
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Interrupted while fetching current household", e);
+            throw new RuntimeException("Interrupted while listing households", e);
         } catch (ExecutionException e) {
-            throw new RuntimeException("Failed to fetch current household: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list households: " + e.getMessage(), e);
+        }
+
+        households.sort(Comparator.comparing(
+                Household::getUpdatedAt,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+
+        return households.stream().map(this::toDto).collect(Collectors.toList());
+    }
+
+    public HouseholdDto getCurrentHousehold(String callerUid) {
+        if (callerUid == null || callerUid.isBlank()) {
+            throw new BadRequestException("Caller UID is required");
+        }
+
+        String preferredHouseholdId = getActiveHouseholdPreference(callerUid);
+        if (preferredHouseholdId != null && !preferredHouseholdId.isBlank()) {
+            try {
+                Household preferred = getHouseholdEntity(preferredHouseholdId);
+                if (preferred != null
+                        && !"ARCHIVED".equalsIgnoreCase(preferred.getStatus())
+                        && preferred.getMemberIds() != null
+                        && preferred.getMemberIds().contains(callerUid)) {
+                    return toDto(preferred);
+                }
+            } catch (ResourceNotFoundException ignored) {
+                // Preferred household was deleted; fall back to listHouseholds
+            }
+        }
+
+        List<HouseholdDto> households = listHouseholds(callerUid);
+        if (!households.isEmpty()) {
+            return households.get(0);
         }
 
         throw new ResourceNotFoundException("No active household found for user: " + callerUid);
+    }
+
+    public HouseholdDto setActiveHousehold(String householdId, String callerUid) {
+        if (callerUid == null || callerUid.isBlank()) {
+            throw new BadRequestException("Caller UID is required");
+        }
+        if (householdId == null || householdId.isBlank()) {
+            throw new BadRequestException("Household ID is required");
+        }
+
+        Household household = getHouseholdEntity(householdId);
+        assertMembership(household, callerUid);
+        if ("ARCHIVED".equalsIgnoreCase(household.getStatus())) {
+            throw new BadRequestException("Cannot select an archived household");
+        }
+
+        Timestamp now = Timestamp.now();
+        Map<String, Object> pref = new HashMap<>();
+        pref.put("activeHouseholdId", household.getId());
+        pref.put("updatedAt", now);
+
+        try {
+            firestore.collection(USERS_COLLECTION)
+                    .document(callerUid)
+                    .set(pref, SetOptions.merge())
+                    .get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while setting active household", e);
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Failed to set active household: " + e.getMessage(), e);
+        }
+
+        return toDto(household);
+    }
+
+    public void setActiveHouseholdInBatch(WriteBatch batch, String householdId, String callerUid, Timestamp now) {
+        DocumentReference userPrefRef = firestore.collection(USERS_COLLECTION).document(callerUid);
+        Map<String, Object> pref = new HashMap<>();
+        pref.put("activeHouseholdId", householdId);
+        pref.put("updatedAt", now);
+        batch.set(userPrefRef, pref, SetOptions.merge());
+    }
+
+    private String getActiveHouseholdPreference(String callerUid) {
+        try {
+            DocumentSnapshot doc = firestore.collection(USERS_COLLECTION).document(callerUid).get().get();
+            if (doc != null && doc.exists()) {
+                return doc.getString("activeHouseholdId");
+            }
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while fetching user preference", e);
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Failed to fetch user preference: " + e.getMessage(), e);
+        }
     }
 
     public HouseholdDto getHouseholdById(String householdId, String callerUid) {

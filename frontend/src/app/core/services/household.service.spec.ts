@@ -86,4 +86,35 @@ describe('HouseholdService', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ id: 'inv_1', status: 'DECLINED' });
   });
+
+  it('listHouseholds should send GET to /households', () => {
+    service.listHouseholds().subscribe(list => {
+      expect(list.length).toBe(2);
+    });
+
+    const req = httpTesting.expectOne(`${baseUrl}/households`);
+    expect(req.request.method).toBe('GET');
+    req.flush([{ id: 'hh_1' }, { id: 'hh_2' }]);
+  });
+
+  it('setActiveHousehold should send PUT to /households/current', () => {
+    service.setActiveHousehold('hh_2').subscribe(hh => {
+      expect(hh.id).toBe('hh_2');
+    });
+
+    const req = httpTesting.expectOne(`${baseUrl}/households/current`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ householdId: 'hh_2' });
+    req.flush({ id: 'hh_2' });
+  });
+
+  it('resendInvitation should send POST to /households/{id}/invitations/{invId}/resend', () => {
+    service.resendInvitation('hh_1', 'inv_1').subscribe(inv => {
+      expect(inv.status).toBe('PENDING');
+    });
+
+    const req = httpTesting.expectOne(`${baseUrl}/households/hh_1/invitations/inv_1/resend`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ id: 'inv_1', status: 'PENDING' });
+  });
 });

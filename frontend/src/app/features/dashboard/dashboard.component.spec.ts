@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 import { DashboardComponent } from './dashboard.component';
 import { HouseholdService } from '../../core/services/household.service';
 import { BudgetService } from '../../core/services/budget.service';
@@ -24,12 +25,32 @@ describe('DashboardComponent', () => {
     memberIds: ['usr_carlos_123'],
   });
 
+  const sharedHousehold = createMockHousehold({
+    id: 'hh_shared',
+    name: 'Partner Family',
+    baseCurrencies: ['PEN'],
+    balancesByCurrency: { PEN: 50000 },
+    ownerId: 'usr_partner_456',
+    members: {
+      usr_partner_456: {
+        userId: 'usr_partner_456',
+        role: 'PRIMARY_OWNER',
+        displayName: 'Maria',
+        email: 'maria@example.com',
+        status: 'ACTIVE',
+      },
+    },
+    memberIds: ['usr_partner_456', 'usr_carlos_123'],
+  });
+
   const mockHouseholdService = {
-    getCurrentHousehold: () => of(mockHousehold),
-    getPendingInvitations: () => of([]),
-    createHousehold: () => of(mockHousehold),
-    acceptInvitation: () => of(mockHousehold),
-    declineInvitation: () => of(undefined),
+    listHouseholds: vi.fn(() => of([mockHousehold, sharedHousehold])),
+    getCurrentHousehold: vi.fn(() => of(mockHousehold)),
+    setActiveHousehold: vi.fn(() => of(sharedHousehold)),
+    getPendingInvitations: vi.fn(() => of([])),
+    createHousehold: vi.fn(() => of(mockHousehold)),
+    acceptInvitation: vi.fn(() => of(sharedHousehold)),
+    declineInvitation: vi.fn(() => of(undefined)),
   };
 
   const mockBudgetService = {
@@ -78,5 +99,37 @@ describe('DashboardComponent', () => {
     expect(component).toBeTruthy();
     expect(component.household()?.name).toBe('Mendoza Family');
     expect(component.currenciesList()).toEqual(['PEN', 'USD']);
+    expect(component.ownedHouseholds().length).toBe(1);
+    expect(component.sharedHouseholds().length).toBe(1);
+    expect(component.activeHouseholdRoleLabel()).toBe('Owner');
+  });
+
+  it('switches household and clears selected budget state', async () => {
+    component.selectedBudgetId.set('b_old');
+    await component.switchHousehold('hh_shared');
+    await fixture.whenStable();
+
+    expect(mockHouseholdService.setActiveHousehold).toHaveBeenCalledWith('hh_shared');
+    expect(component.selectedBudgetId()).toBeNull();
+  });
+
+  it('renders shared role label when active household belongs to another owner', () => {
+    expect(component.getHouseholdRoleLabel(sharedHousehold)).toBe('Shared by Maria (Co-Owner)');
+  });
+
+  it('still loads budgets when notification feed fails', async () => {
+    const budgetSpy = vi.spyOn(mockBudgetService, 'listBudgets').mockReturnValue(
+      of({ items: [{ id: 'b1' } as never], nextCursor: undefined })
+    );
+    const notifSpy = vi.spyOn(mockNotificationService, 'getFeed').mockReturnValue(
+      throwError(() => new Error('Feed unavailable'))
+    );
+
+    await component.loadAll();
+    await fixture.whenStable();
+
+    expect(component.budgets().length).toBe(1);
+    budgetSpy.mockRestore();
+    notifSpy.mockRestore();
   });
 });

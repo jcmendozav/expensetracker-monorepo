@@ -40,15 +40,63 @@
     <!-- ── 4. Main Household Dashboard ── -->
     <header class="dashboard-header">
       <div class="household-meta">
-        <h1 class="household-title">
-          🏡 {{ household()?.name }}
+        <div class="household-title-row">
+          <button
+            mat-button
+            type="button"
+            class="household-switcher-trigger"
+            [matMenuTriggerFor]="householdMenu"
+            aria-label="Switch household">
+            <h1 class="household-title">🏡 {{ household()?.name }} <span aria-hidden="true">▾</span></h1>
+          </button>
           <a mat-icon-button routerLink="/settings/household" aria-label="Household settings" class="settings-link">
             ⚙️
           </a>
-        </h1>
+        </div>
         <span class="members-tag">
-          Members: {{ household()?.memberIds?.length ?? 1 }} Active
+          Members: {{ household()?.memberIds?.length ?? 1 }} Active • {{ activeHouseholdRoleLabel() }}
         </span>
+
+        <mat-menu #householdMenu="matMenu" class="household-switcher-menu">
+          @if (ownedHouseholds().length > 0) {
+            <div class="menu-section-label">YOUR HOUSEHOLDS</div>
+            @for (hh of ownedHouseholds(); track hh.id) {
+              <button mat-menu-item type="button" (click)="switchHousehold(hh.id)">
+                <div class="switcher-item">
+                  <span class="switcher-check" aria-hidden="true">{{ household()?.id === hh.id ? '✓' : '' }}</span>
+                  <div class="switcher-item-text">
+                    <strong>🏡 {{ hh.name }}</strong>
+                    <small>{{ getHouseholdSummaryMeta(hh) }}</small>
+                  </div>
+                </div>
+              </button>
+            }
+          }
+
+          @if (ownedHouseholds().length > 0 && sharedHouseholds().length > 0) {
+            <mat-divider />
+          }
+
+          @if (sharedHouseholds().length > 0) {
+            <div class="menu-section-label">SHARED WITH YOU</div>
+            @for (hh of sharedHouseholds(); track hh.id) {
+              <button mat-menu-item type="button" (click)="switchHousehold(hh.id)">
+                <div class="switcher-item">
+                  <span class="switcher-check" aria-hidden="true">{{ household()?.id === hh.id ? '✓' : '' }}</span>
+                  <div class="switcher-item-text">
+                    <strong>🏡 {{ hh.name }}</strong>
+                    <small>{{ getHouseholdSummaryMeta(hh) }}</small>
+                  </div>
+                </div>
+              </button>
+            }
+          }
+
+          <mat-divider />
+          <a mat-menu-item routerLink="/households/new">
+            <strong>+ Create new household</strong>
+          </a>
+        </mat-menu>
       </div>
 
       <div class="header-controls">
