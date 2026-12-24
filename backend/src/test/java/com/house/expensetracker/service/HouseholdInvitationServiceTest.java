@@ -20,12 +20,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import com.google.api.core.ApiFutures;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.Query;
+import com.google.cloud.firestore.QueryDocumentSnapshot;
+import com.google.cloud.firestore.QuerySnapshot;
 import com.google.cloud.firestore.WriteBatch;
 import com.google.cloud.firestore.WriteResult;
 import com.house.expensetracker.dto.HouseholdDto;
@@ -89,6 +94,15 @@ class HouseholdInvitationServiceTest {
 
         given(householdService.getHouseholdEntity(householdId)).willReturn(household);
         setupInvitationCollection();
+        Query dupQuery1 = org.mockito.Mockito.mock(Query.class);
+        Query dupQuery2 = org.mockito.Mockito.mock(Query.class);
+        Query dupQuery3 = org.mockito.Mockito.mock(Query.class);
+        QuerySnapshot dupSnap = org.mockito.Mockito.mock(QuerySnapshot.class);
+        given(invitationCollection.whereEqualTo("householdId", householdId)).willReturn(dupQuery1);
+        given(dupQuery1.whereEqualTo("invitedEmail", "maria@example.com")).willReturn(dupQuery2);
+        given(dupQuery2.whereEqualTo("status", "PENDING")).willReturn(dupQuery3);
+        given(dupQuery3.get()).willReturn(ApiFutures.immediateFuture(dupSnap));
+        given(dupSnap.getDocuments()).willReturn(List.of());
         given(invitationCollection.document()).willReturn(invitationDocRef);
         given(invitationDocRef.getId()).willReturn("inv_new");
         given(invitationDocRef.set(anyMap())).willReturn(ApiFutures.immediateFuture(null));
@@ -175,6 +189,7 @@ class HouseholdInvitationServiceTest {
         assertThat(result.getId()).isEqualTo(householdId);
         verify(writeBatch).update(eq(invitationDocRef), eq("status"), eq("ACCEPTED"), eq("updatedAt"), any());
         verify(writeBatch).update(eq(householdDocRef), eq("memberIds"), any(), eq("members"), anyMap(), eq("updatedAt"), any());
+        verify(householdService).setActiveHouseholdInBatch(eq(writeBatch), eq(householdId), eq("usr_maria_456"), any());
         verify(writeBatch).commit();
     }
 
@@ -295,5 +310,109 @@ class HouseholdInvitationServiceTest {
                 .createdAt(Timestamp.ofTimeSecondsAndNanos(eightDaysAgo, 0))
                 .build();
         assertThat(invitationService.isExpired(eightDays)).isTrue();
+    }
+
+    @Test
+    @MockitoSettings(strictness = Strictness.LENIENT)
+    @DisplayName("createInvitation rejects duplicate active pending invitation for same email")
+    void createInvitation_duplicateActivePending_throwsBadRequest() {
+        String householdId = "hh_123";
+        Household household = Household.builder()
+                .id(householdId)
+                .name("Mendoza Family")
+                .ownerId("usr_carlos_123")
+                .memberIds(List.of("usr_carlos_123"))
+                .members(Map.of())
+                .build();
+
+        given(householdService.getHouseholdEntity(householdId)).willReturn(household);
+        setupInvitationCollection();
+        Query q1 = org.mockito.Mockito.mock(Query.class);
+        Query q2 = org.mockito.Mockito.mock(Query.class);
+        Query q3 = org.mockito.Mockito.mock(Query.class);
+        QuerySnapshot snap = org.mockito.Mockito.mock(QuerySnapshot.class);
+        QueryDocumentSnapshot doc = org.mockito.Mockito.mock(QueryDocumentSnapshot.class);
+
+        given(invitationCollection.whereEqualTo("householdId", householdId)).willReturn(q1);
+        given(q1.whereEqualTo("invitedEmail", "maria@example.com")).willReturn(q2);
+        given(q2.whereEqualTo("status", "PENDING")).willReturn(q3);
+        given(q3.get()).willReturn(ApiFutures.immediateFuture(snap));
+        given(snap.getDocuments()).willReturn(List.of(doc));
+        given(doc.getId()).willReturn("inv_existing");
+        given(doc.getString("status")).willReturn("PENDING");
+        given(doc.getTimestamp("createdAt")).willReturn(Timestamp.now());
+
+        InviteCoOwnerRequest request = InviteCoOwnerRequest.builder()
+                .invitedEmail("maria@example.com")
+                .build();
+
+        assertThatThrownBy(() -> invitationService.createInvitation(householdId, request, "usr_carlos_123", "Carlos"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("already exists");
+    }
+
+    @Test
+    @MockitoSettings(strictness = Strictness.LENIENT)
+    @DisplayName("getInvitationsForHousehold lazily marks expired PENDING invitations as EXPIRED")
+    void getInvitationsForHousehold_marksExpired() {
+        String householdId = "hh_123";
+        Household household = Household.builder()
+                .id(householdId)
+                .memberIds(List.of("usr_carlos_123"))
+                .build();
+        long eightDaysAgo = Timestamp.now().getSeconds() - (8L * 24 * 60 * 60);
+
+        given(householdService.getHouseholdEntity(householdId)).willReturn(household);
+        setupInvitationCollection();
+        Query q = org.mockito.Mockito.mock(Query.class);
+        QuerySnapshot snap = org.mockito.Mockito.mock(QuerySnapshot.class);
+        QueryDocumentSnapshot doc = org.mockito.Mockito.mock(QueryDocumentSnapshot.class);
+
+        given(invitationCollection.whereEqualTo("householdId", householdId)).willReturn(q);
+        given(q.get()).willReturn(ApiFutures.immediateFuture(snap));
+        given(snap.getDocuments()).willReturn(List.of(doc));
+        given(doc.getId()).willReturn("inv_old");
+        given(doc.getString("householdId")).willReturn(householdId);
+        given(doc.getString("status")).willReturn("PENDING");
+        given(doc.getTimestamp("createdAt")).willReturn(Timestamp.ofTimeSecondsAndNanos(eightDaysAgo, 0));
+        given(invitationCollection.document("inv_old")).willReturn(invitationDocRef);
+
+        List<HouseholdInvitationDto> result = invitationService.getInvitationsForHousehold(householdId, "usr_carlos_123");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getStatus()).isEqualTo("EXPIRED");
+        verify(invitationDocRef).update(eq("status"), eq("EXPIRED"), eq("updatedAt"), any());
+    }
+
+    @Test
+    @DisplayName("resendInvitation resets status to PENDING and refreshes timestamps")
+    void resendInvitation_expired_resetsToPending() {
+        String householdId = "hh_123";
+        String invitationId = "inv_old";
+        Household household = Household.builder()
+                .id(householdId)
+                .ownerId("usr_carlos_123")
+                .memberIds(List.of("usr_carlos_123"))
+                .build();
+        HouseholdInvitation invitation = HouseholdInvitation.builder()
+                .id(invitationId)
+                .householdId(householdId)
+                .invitedEmail("maria@example.com")
+                .status("EXPIRED")
+                .createdAt(Timestamp.ofTimeSecondsAndNanos(100, 0))
+                .build();
+
+        given(householdService.getHouseholdEntity(householdId)).willReturn(household);
+        doReturn(invitation).when(invitationService).getInvitationEntity(invitationId);
+        setupInvitationCollection();
+        given(invitationCollection.document(invitationId)).willReturn(invitationDocRef);
+        given(invitationDocRef.update(eq("status"), eq("PENDING"), eq("createdAt"), any(), eq("updatedAt"), any()))
+                .willReturn(ApiFutures.immediateFuture(null));
+
+        HouseholdInvitationDto dto = invitationService.resendInvitation(householdId, invitationId, "usr_carlos_123");
+
+        assertThat(dto.getStatus()).isEqualTo("PENDING");
+        verify(householdService).assertOwner(household, "usr_carlos_123");
+        verify(invitationDocRef).update(eq("status"), eq("PENDING"), eq("createdAt"), any(), eq("updatedAt"), any());
     }
 }

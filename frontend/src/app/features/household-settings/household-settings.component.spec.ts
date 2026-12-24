@@ -22,6 +22,7 @@ describe('HouseholdSettingsComponent', () => {
     getHouseholdInvitations: Mock;
     updateHousehold: Mock;
     inviteCoOwner: Mock;
+    resendInvitation: Mock;
     cancelInvitation: Mock;
     archiveHousehold: Mock;
   };
@@ -49,6 +50,7 @@ describe('HouseholdSettingsComponent', () => {
       getHouseholdInvitations: vi.fn(),
       updateHousehold: vi.fn(),
       inviteCoOwner: vi.fn(),
+      resendInvitation: vi.fn(),
       cancelInvitation: vi.fn(),
       archiveHousehold: vi.fn(),
     };
@@ -99,5 +101,35 @@ describe('HouseholdSettingsComponent', () => {
       baseCurrencies: ['PEN', 'USD'],
     });
     expect(component.successMessage()).toBe('Settings saved successfully.');
+  });
+
+  it('displays EXPIRED invitations and supports resending', async () => {
+    const expiredInvite = {
+      id: 'inv_expired',
+      householdId: 'hh-1',
+      householdName: 'Mendoza Family',
+      inviterId: 'user-1',
+      inviterName: 'Carlos',
+      invitedEmail: 'old@example.com',
+      role: 'CO_OWNER' as const,
+      status: 'EXPIRED' as const,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-09T00:00:00Z',
+    };
+    mockHouseholdService.getHouseholdInvitations.mockReturnValue(of([expiredInvite]));
+    mockHouseholdService.resendInvitation.mockReturnValue(of({ ...expiredInvite, status: 'PENDING' }));
+
+    component.loadHousehold();
+    await fixture.whenStable();
+
+    expect(component.pendingInvites().length).toBe(1);
+    expect(component.pendingInvites()[0].status).toBe('EXPIRED');
+    expect(component.ownershipRoleLabel()).toBe('Owner');
+
+    component.resendInvite('inv_expired');
+    await fixture.whenStable();
+
+    expect(mockHouseholdService.resendInvitation).toHaveBeenCalledWith('hh-1', 'inv_expired');
+    expect(component.successMessage()).toBe('Invitation resent successfully.');
   });
 });

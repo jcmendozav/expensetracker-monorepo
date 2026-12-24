@@ -39,7 +39,7 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
         <mat-card appearance="outlined" class="settings-card">
           <mat-card-header>
             <mat-card-title>Household settings</mat-card-title>
-            <mat-card-subtitle>Manage members, currencies, and preferences.</mat-card-subtitle>
+            <mat-card-subtitle>{{ household()?.name }} • {{ ownershipRoleLabel() }}</mat-card-subtitle>
           </mat-card-header>
 
           <mat-card-content>
@@ -77,14 +77,25 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
                   }
 
                   @for (inv of pendingInvites(); track inv.id) {
-                    <div class="member-row pending-row">
+                    <div class="member-row pending-row" [class.expired-row]="inv.status === 'EXPIRED'">
                       <div class="member-info">
                         <strong>{{ inv.invitedEmail }}</strong>
                         <span class="member-email">Invited by {{ inv.inviterName }}</span>
                       </div>
                       <div class="invite-actions">
-                        <mat-chip class="pending-chip">Pending</mat-chip>
+                        @if (inv.status === 'EXPIRED') {
+                          <mat-chip class="expired-chip">Expired</mat-chip>
+                        } @else {
+                          <mat-chip class="pending-chip">Pending</mat-chip>
+                        }
                         @if (isPrimaryOwner()) {
+                          <button
+                            mat-button
+                            color="primary"
+                            type="button"
+                            (click)="resendInvite(inv.id)">
+                            Resend
+                          </button>
                           <button
                             mat-button
                             color="warn"
@@ -235,6 +246,13 @@ import type { Household, HouseholdInvitation, UpdateHouseholdRequest } from '../
       background: #fef3c7 !important;
       color: #92400e !important;
     }
+    .expired-row {
+      background: #fef2f2;
+    }
+    .expired-chip {
+      background: #fee2e2 !important;
+      color: #991b1b !important;
+    }
     .invite-coowner-box {
       display: flex;
       gap: 12px;
@@ -358,10 +376,21 @@ export class HouseholdSettingsComponent implements OnInit {
   private loadPendingInvites(householdId: string): void {
     this.householdService.getHouseholdInvitations(householdId).subscribe({
       next: (invites) => {
-        this.pendingInvites.set(invites.filter(i => i.status === 'PENDING'));
+        this.pendingInvites.set(invites.filter(i => i.status === 'PENDING' || i.status === 'EXPIRED'));
       },
       error: () => {}
     });
+  }
+
+  ownershipRoleLabel(): string {
+    const user = this.authService.user();
+    const hh = this.household();
+    if (!hh) return '';
+    if (user && hh.ownerId === user.uid) {
+      return 'Owner';
+    }
+    const ownerName = hh.members?.[hh.ownerId]?.displayName;
+    return ownerName ? `Shared by ${ownerName} (Co-Owner)` : 'Shared (Co-Owner)';
   }
 
   memberList() {
@@ -433,6 +462,26 @@ export class HouseholdSettingsComponent implements OnInit {
           this.errorMessage.set(err.error?.message ?? err.message ?? 'Failed to send invitation.');
         } else {
           this.errorMessage.set('Failed to send invitation.');
+        }
+      }
+    });
+  }
+
+  resendInvite(invitationId: string): void {
+    const hh = this.household();
+    if (!hh) return;
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.householdService.resendInvitation(hh.id, invitationId).subscribe({
+      next: () => {
+        this.successMessage.set('Invitation resent successfully.');
+        this.loadPendingInvites(hh.id);
+      },
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse) {
+          this.errorMessage.set(err.error?.message ?? err.message ?? 'Failed to resend invitation.');
+        } else {
+          this.errorMessage.set('Failed to resend invitation.');
         }
       }
     });

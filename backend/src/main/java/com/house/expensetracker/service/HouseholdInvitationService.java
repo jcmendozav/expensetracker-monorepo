@@ -78,6 +78,28 @@ public class HouseholdInvitationService {
             }
         }
 
+        // Check for duplicate non-expired pending invitation for the same email
+        try {
+            QuerySnapshot existingPending = getCollection()
+                    .whereEqualTo("householdId", householdId)
+                    .whereEqualTo("invitedEmail", normalizedEmail)
+                    .whereEqualTo("status", "PENDING")
+                    .get().get();
+            for (QueryDocumentSnapshot doc : existingPending.getDocuments()) {
+                HouseholdInvitation existing = fromSnapshot(doc);
+                if (isExpired(existing)) {
+                    getCollection().document(existing.getId()).update("status", "EXPIRED", "updatedAt", Timestamp.now());
+                } else {
+                    throw new BadRequestException("A pending invitation already exists for " + normalizedEmail);
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while checking existing invitations", e);
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Failed to check existing invitations: " + e.getMessage(), e);
+        }
+
         DocumentReference docRef = getCollection().document();
         Timestamp now = Timestamp.now();
 
@@ -149,7 +171,14 @@ public class HouseholdInvitationService {
                     .get().get();
 
             for (QueryDocumentSnapshot doc : snapshot.getDocuments()) {
-                list.add(toDto(fromSnapshot(doc)));
+                HouseholdInvitation inv = fromSnapshot(doc);
+                if ("PENDING".equalsIgnoreCase(inv.getStatus()) && isExpired(inv)) {
+                    Timestamp now = Timestamp.now();
+                    getCollection().document(inv.getId()).update("status", "EXPIRED", "updatedAt", now);
+                    inv.setStatus("EXPIRED");
+                    inv.setUpdatedAt(now);
+                }
+                list.add(toDto(inv));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -232,6 +261,7 @@ public class HouseholdInvitationService {
 
             batch.update(invDocRef, "status", "ACCEPTED", "updatedAt", now);
             batch.update(hhDocRef, "memberIds", memberIds, "members", membersMap, "updatedAt", now);
+            householdService.setActiveHouseholdInBatch(batch, household.getId(), callerUid, now);
 
             batch.commit().get();
             return householdService.toDto(household);
@@ -273,6 +303,39 @@ public class HouseholdInvitationService {
         res.put("id", invitationId);
         res.put("status", "DECLINED");
         return res;
+    }
+
+    public HouseholdInvitationDto resendInvitation(String householdId, String invitationId, String callerUid) {
+        Household household = householdService.getHouseholdEntity(householdId);
+        householdService.assertOwner(household, callerUid);
+
+        HouseholdInvitation invitation = getInvitationEntity(invitationId);
+        if (!householdId.equals(invitation.getHouseholdId())) {
+            throw new BadRequestException("Invitation does not belong to specified household");
+        }
+
+        String status = invitation.getStatus();
+        if (!"PENDING".equalsIgnoreCase(status) && !"EXPIRED".equalsIgnoreCase(status)) {
+            throw new BadRequestException("Only pending or expired invitations can be resent (current status: " + status + ")");
+        }
+
+        Timestamp now = Timestamp.now();
+        invitation.setStatus("PENDING");
+        invitation.setCreatedAt(now);
+        invitation.setUpdatedAt(now);
+
+        try {
+            getCollection().document(invitationId)
+                    .update("status", "PENDING", "createdAt", now, "updatedAt", now)
+                    .get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while resending invitation", e);
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Failed to resend invitation: " + e.getMessage(), e);
+        }
+
+        return toDto(invitation);
     }
 
     public void cancelInvitation(String householdId, String invitationId, String callerUid) {

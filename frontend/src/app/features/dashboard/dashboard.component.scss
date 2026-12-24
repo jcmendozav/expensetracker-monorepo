@@ -71,6 +71,20 @@
   align-items: center;
   margin-bottom: 20px;
 
+  .household-title-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .household-switcher-trigger {
+    padding: 0 6px;
+    margin-left: -6px;
+    min-width: auto;
+    height: auto;
+    line-height: 1.2;
+  }
+
   .household-title {
     margin: 0;
     font-size: 1.6rem;
@@ -87,6 +101,37 @@
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+}
+
+.menu-section-label {
+  padding: 6px 16px 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.switcher-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.switcher-check {
+  width: 14px;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.switcher-item-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+
+  small {
+    font-size: 0.75rem;
+    color: #64748b;
   }
 }
 

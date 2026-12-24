@@ -39,7 +39,7 @@ export interface HouseholdInvitation {
   inviterName: string;
   invitedEmail: string;
   role: 'CO_OWNER';
-  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
   createdAt: string;
   updatedAt: string;
 }
